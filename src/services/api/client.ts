@@ -344,43 +344,85 @@ const textEvents = (model: string) => {
 }
 
 
-/** 玄曜内置模型：Qwen2.5-0.5B-Instruct（q4f16 约 483MB + 分词器 7MB）。
- * 权重塞不进仓库（单文件超 GitHub 100MB 上限），首次发送从 Hugging Face CDN
- * 自动加载并由浏览器缓存，之后离线可用；用户不用填 Key、不用手动下载。 */
+/** 玄曜内置模型：默认 Qwen3-4B-ONNX（q4f16 权重约 2.83GB + 分词器约 9MB，
+ * 首次约 2.84GB），弱设备可切 Qwen3-1.7B-ONNX（q4f16 约 1.44GB）。
+ * 权重塞不进仓库，首次发送从 Hugging Face CDN 自动加载并由浏览器缓存，
+ * 之后离线可用；用户不用填 Key、不用手动下载。4B 只有 q4f16 权重，必须 WebGPU。 */
+const BUILTIN_MODELS: Record<string, { label: string; size: string; gpuOnly: boolean }> = {
+  'onnx-community/Qwen3-4B-ONNX': { label: 'Qwen3-4B', size: '约 2.84GB', gpuOnly: true },
+  'onnx-community/Qwen3-1.7B-ONNX': { label: 'Qwen3-1.7B', size: '约 1.44GB', gpuOnly: false },
+}
 type BuiltinPipeline = (
   messages: OpenAIMessage[],
   options: Record<string, unknown>
 ) => Promise<unknown>
-let builtinEngine: Promise<{ generate: BuiltinPipeline; TextStreamer: new (t: unknown, o: Record<string, unknown>) => unknown; tokenizer: unknown }> | null = null
+type BuiltinEngine = { generate: BuiltinPipeline; TextStreamer: new (t: unknown, o: Record<string, unknown>) => unknown; tokenizer: unknown }
+let builtinEngine: { model: string; promise: Promise<BuiltinEngine> } | null = null
 const loadBuiltin = (model: string, onProgress?: (text: string) => void) => {
-  builtinEngine ??= (async () => {
-    const tf = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js' as string)
-    tf.env.allowLocalModels = false
-    const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator
-    let lastPct = -10
-    const generate = await tf.pipeline('text-generation', model, {
-      dtype: hasGpu ? 'q4f16' : 'q8',
-      device: hasGpu ? 'webgpu' : 'wasm',
-      progress_callback: (p: { status?: string; progress?: number; file?: string }) => {
-        if (p.status === 'progress' && typeof p.progress === 'number' && p.progress - lastPct >= 10) {
-          lastPct = p.progress
-          onProgress?.(`玄曜内置模型加载中 ${Math.round(p.progress)}%（首次约 490MB，之后离线可用）`)
+  if (builtinEngine?.model !== model) {
+    const meta = BUILTIN_MODELS[model] ?? { label: model, size: '较大', gpuOnly: false }
+    const promise = (async (): Promise<BuiltinEngine> => {
+      const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator
+      if (meta.gpuOnly && !hasGpu) {
+        throw new Error(`${meta.label} 需要 WebGPU，当前浏览器/设备不支持。请在设置›模型渠道把内置模型切到 Qwen3-1.7B，或添加 API 渠道。`)
+      }
+      const tf = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js' as string)
+      tf.env.allowLocalModels = false
+      let lastPct = -10
+      const generate = await tf.pipeline('text-generation', model, {
+        dtype: hasGpu ? 'q4f16' : 'q8',
+        device: hasGpu ? 'webgpu' : 'wasm',
+        progress_callback: (p: { status?: string; progress?: number; file?: string }) => {
+          if (p.status === 'progress' && typeof p.progress === 'number' && p.progress - lastPct >= 10) {
+            lastPct = p.progress
+            onProgress?.(`玄曜内置 ${meta.label} 加载中 ${Math.round(p.progress)}%（首次${meta.size}，之后离线可用）`)
+          }
+        },
+      })
+      return { generate, TextStreamer: tf.TextStreamer, tokenizer: generate.tokenizer }
+    })().catch((e) => { if (builtinEngine?.model === model) {builtinEngine = null} throw e })
+    builtinEngine = { model, promise }
+  }
+  return builtinEngine.promise
+}
+
+/** 去掉 Qwen3 可能输出的 <think>…</think>，跨 chunk 也处理 */
+const stripThink = () => {
+  let buf = ''
+  let inThink = false
+  return {
+    push(text: string): string {
+      buf += text
+      let out = ''
+      for (;;) {
+        if (inThink) {
+          const end = buf.indexOf('</think>')
+          if (end < 0) { buf = buf.slice(-8); break }
+          buf = buf.slice(end + 8); inThink = false
+        } else {
+          const start = buf.indexOf('<think>')
+          if (start < 0) {
+            const keep = Math.min(buf.length, 7)
+            out += buf.slice(0, buf.length - keep); buf = buf.slice(buf.length - keep); break
+          }
+          out += buf.slice(0, start); buf = buf.slice(start + 7); inThink = true
         }
-      },
-    })
-    return { generate, TextStreamer: tf.TextStreamer, tokenizer: generate.tokenizer }
-  })().catch((e) => { builtinEngine = null; throw e })
-  return builtinEngine
+      }
+      return out
+    },
+    flush(): string { const out = inThink ? '' : buf; buf = ''; return out },
+  }
 }
 
 async function* streamBuiltin(
   model: string, messages: OpenAIMessage[], signal: AbortSignal,
   onProgress?: (text: string) => void
 ): AsyncGenerator<string> {
+  const meta = BUILTIN_MODELS[model] ?? { label: model, size: '较大', gpuOnly: false }
   const notify = onProgress ?? ((text: string) => {
     void import('../../components/base/toastState.js').then((m) => m.showToast(text, { duration: 8000 })).catch(() => {})
   })
-  notify('玄曜内置模型加载中…（首次约 490MB，之后离线可用）')
+  notify(`玄曜内置 ${meta.label} 加载中…（首次${meta.size}，建议 Wi-Fi，之后离线可用）`)
   const { generate, TextStreamer, tokenizer } = await loadBuiltin(model, notify)
   const queue: string[] = []
   let wake: (() => void) | null = null
@@ -390,14 +432,23 @@ async function* streamBuiltin(
     skip_prompt: true, skip_special_tokens: true,
     callback_function: (text: string) => { queue.push(text); wake?.(); wake = null },
   })
-  const run = generate(messages.slice(-13), {
-    max_new_tokens: 512, do_sample: true, temperature: 0.7, top_p: 0.9, streamer,
+  const recent = messages.slice(-13).map((m) => ({ ...m }))
+  const sys = recent.find((m) => m.role === 'system')
+  if (sys) {sys.content = `${sys.content}\n/no_think`} else {recent.unshift({ role: 'system', content: '你是玄曜，回答简洁有用。/no_think' })}
+  const run = generate(recent, {
+    max_new_tokens: 1024, do_sample: true, temperature: 0.7, top_p: 0.8, top_k: 20, streamer,
   }).then(() => { done = true; wake?.() }, (e: unknown) => { failure = e; done = true; wake?.() })
+  const filter = stripThink()
   while (!done || queue.length) {
     if (signal.aborted) {throw new DOMException('aborted', 'AbortError')}
     if (!queue.length) {await new Promise<void>((r) => { wake = r })}
-    while (queue.length) {yield queue.shift() as string}
+    while (queue.length) {
+      const text = filter.push(queue.shift() as string)
+      if (text) {yield text}
+    }
   }
+  const tail = filter.flush()
+  if (tail) {yield tail}
   await run
   if (failure) {throw failure instanceof Error ? failure : new Error(String(failure))}
 }

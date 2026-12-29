@@ -16,7 +16,7 @@ export type Channel = {
 }
 
 export const PRESETS: Omit<Channel, 'id' | 'keys' | 'model'>[] = [
-  { name: '玄曜内置（免 Key）', baseUrl: '', format: 'builtin', models: 'onnx-community/Qwen2.5-0.5B-Instruct', preset: 'builtin' },
+  { name: '玄曜内置（免 Key）', baseUrl: '', format: 'builtin', models: 'onnx-community/Qwen3-4B-ONNX\nonnx-community/Qwen3-1.7B-ONNX', preset: 'builtin' },
   { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/anthropic/v1', format: 'anthropic-messages', models: 'deepseek-flash\ndeepseek-v4-pro', preset: 'deepseek' },
   { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', format: 'openai-responses', models: 'gpt-5.5\ngpt-5.5-mini', preset: 'openai' },
   { name: 'Claude', baseUrl: 'https://api.anthropic.com/v1', format: 'anthropic-messages', models: 'claude-sonnet-4-5\nclaude-opus-4-5', preset: 'claude' },
@@ -47,13 +47,18 @@ const initial = (): State => {
     const saved = JSON.parse(read() ?? 'null') as State | null
     if (saved?.channels?.length) {
       if (!saved.channels.some((c) => c.format === 'builtin')) {
-        const builtin = makeChannel({ ...PRESETS[0], model: PRESETS[0].models })
+        const builtin = makeChannel({ ...PRESETS[0], model: PRESETS[0].models.split('\n')[0] })
         return { channels: [builtin, ...saved.channels], activeId: saved.activeId }
       }
-      return saved
+      // 旧版内置 Qwen2.5-0.5B 太弱，自动升级到 Qwen3-4B（保留 1.7B 弱设备备选）
+      const channels = saved.channels.map((c) =>
+        c.format === 'builtin' && (c.model.includes('Qwen2.5-0.5B') || !c.model.trim())
+          ? { ...c, models: PRESETS[0].models, model: PRESETS[0].models.split('\n')[0] }
+          : c)
+      return { channels, activeId: saved.activeId }
     }
   } catch { /* ignore */ }
-  const builtin = makeChannel({ ...PRESETS[0], model: PRESETS[0].models })
+  const builtin = makeChannel({ ...PRESETS[0], model: PRESETS[0].models.split('\n')[0] })
   return { channels: [builtin], activeId: builtin.id }
 }
 
