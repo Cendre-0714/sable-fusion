@@ -76,7 +76,14 @@ export const createConfig = ({
   },
   plugins: [
     // 经典 defer 脚本支持 file:// 页面的资源加载
-    // 聊天界面输出为 sable.html，与落地页 index.html 并列，落地页里的链接无需改动
+    // 聊天界面输出为 xuanyao.html，与落地页 index.html 并列，落地页里的链接无需改动
+    new rspack.HtmlRspackPlugin({
+      template: './src/index.html',
+      filename: 'xuanyao.html',
+      scriptLoading: 'defer',
+      meta: { 'application-version': version },
+    }),
+    // 旧链接兼容：sable.html 与 xuanyao.html 是同一个玄曜聊天页
     new rspack.HtmlRspackPlugin({
       template: './src/index.html',
       filename: 'sable.html',
@@ -87,7 +94,7 @@ export const createConfig = ({
     new rspack.CopyRspackPlugin({
       patterns: [
         { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
-        // Sable 落地页：单文件，构建时原样复制为 dist/index.html
+        // 玄曜 落地页：单文件，构建时原样复制为 dist/index.html
         { from: path.resolve(root, 'src/landing/index.html'), to: 'index.html', toType: 'file' },
       ],
     }),

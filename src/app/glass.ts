@@ -1,4 +1,4 @@
-/* Liquid Glass 材质层：hyalite 真折射（MIT © VII-Cae），二改接入 Sable。
+/* Liquid Glass 材质层：hyalite 真折射（MIT © VII-Cae），二改接入 玄曜。
  * 给带 data-glass 的表面挂透镜；不支持 SVG backdrop-filter 的浏览器走 CSS 毛玻璃回退。 */
 import './hyalite.js'
 

@@ -1,23 +1,24 @@
-# chat-demo
+# 玄曜 Xuanyao
 
 English | [简体中文](README.zh-CN.md)
 
-A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service.
+Xuanyao is a quiet AI chat space in the browser: streaming replies, deep thinking, smart search, attachments, voice input and read-aloud, plus configurable model channels (DeepSeek, OpenAI, Claude, Kimi, GLM, Qwen, SiliconFlow, OpenRouter, Grok, Doubao, Hunyuan, Gemini, local WebLLM, or any custom endpoint). No account and no Xuanyao server — history stays in your browser.
 
-You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or download the archive from [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases), extract it, and double-click `index.html` to use it locally without installation or a build. Enter your API key in Settings before your first chat.
+Try it online: https://cendre-0714.github.io/sable-fusion/ — enter your own API key in Settings before your first chat.
 
 ## Getting started
 
 Install Node.js 22.12+ and pnpm, then run:
 
 ```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
+git clone https://github.com/Cendre-0714/sable-fusion.git
+cd sable-fusion
 pnpm install
 pnpm dev
 ```
 
 Open http://localhost:8090.
+
 
 To build the static site:
 
@@ -55,7 +56,7 @@ Settings → Data → Delete all chats clears all local conversations, original 
 
 [rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
 
-Chat uses `deepseek-flash` by default through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
+The default channel uses `deepseek-flash` through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
 
 ```text
 src/

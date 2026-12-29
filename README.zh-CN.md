@@ -1,23 +1,24 @@
-# chat-demo
+# 玄曜 Xuanyao
 
 [English](README.md) | 简体中文
 
-基于 DeepSeek API 的静态聊天示例。无需应用后端，浏览器直接请求配置的 API 服务。
+玄曜是一个安静的浏览器 AI 对话空间：流式回答、深度思考、智能搜索、附件、语音输入与回复朗读，并支持多模型渠道（DeepSeek、OpenAI、Claude、Kimi、GLM、通义、硅基流动、OpenRouter、Grok、豆包、腾讯混元、Gemini、本地 WebLLM 或任意自定义接口）。没有账号，也没有玄曜的服务器，历史记录只留在你的浏览器里。
 
-点击 [在线体验](https://deepseek-ai.github.io/chat-demo/) 即可使用，也可以前往 [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases) 下载压缩包，解压后双击 `index.html` 在本地使用，无需安装或构建。首次使用时，请在设置中填写 API Key。
+在线体验：https://cendre-0714.github.io/sable-fusion/ 。首次使用时，请在设置中填写你自己的 API Key。
 
 ## 运行
 
 准备 Node.js 22.12+ 和 pnpm：
 
 ```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
+git clone https://github.com/Cendre-0714/sable-fusion.git
+cd sable-fusion
 pnpm install
 pnpm dev
 ```
 
 打开 http://localhost:8090 。
+
 
 生成静态产物：
 

@@ -1,7 +1,7 @@
 {
-  "name": "chat-demo",
+  "name": "xuanyao",
   "version": "0.1.4",
-  "description": "基于 DeepSeek API 的静态聊天示例。",
+  "description": "玄曜：一个安静的对话空间，支持多模型渠道、深度思考、智能搜索、附件与语音。",
   "license": "MIT",
   "private": true,
   "type": "module",

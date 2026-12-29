@@ -1,4 +1,4 @@
-# claude — Sable 手机界面审计
+# claude — 玄曜 手机界面审计
 
 零依赖 Node 小程序，检查 DeepSeek 手机融合层关键元素与截图尺寸。
 

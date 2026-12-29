@@ -14,7 +14,7 @@ import { openSettings } from '../settings/settingsDialogState.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
-import { sableIcon } from '../../assets/sable-icon.js'
+import { xuanyaoIcon } from '../../assets/xuanyao-icon.js'
 
 /** 展开的侧边栏：名称与收起按钮、开启新对话、按时间分组的会话列表、底部设置；移动端放在抽屉里，收起按钮关闭抽屉 */
 export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
@@ -54,8 +54,8 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
     <div className={clsx(styles.sider, mobile && styles.mobile)} data-glass="sm">
       <div className={styles.top}>
         <div className={styles.appName}>
-          <span className="sable-brand">
-            <img src={sableIcon} alt="" aria-hidden="true" />
+          <span className="xuanyao-brand">
+            <img src={xuanyaoIcon} alt="" aria-hidden="true" />
             <span>{t('appName')}</span>
           </span>
         </div>

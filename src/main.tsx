@@ -4,7 +4,7 @@ import { setupTheme } from './app/theme.js'
 import { ensureKatex } from './services/markdown/katex.js'
 import './app/theme.css'
 import './app/global.css'
-import './app/sable.css'
+import './app/xuanyao.css'
 import { initGlass } from './app/glass.js'
 
 ensureKatex()

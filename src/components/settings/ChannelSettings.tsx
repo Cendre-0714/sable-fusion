@@ -73,9 +73,9 @@ export const ChannelSettings = () => {
         onChange={(e) => updateChannel(ch.id, { models: e.target.value })} />
       <div style={row}>
         <span>当前模型</span>
-        <input style={input} value={ch.model} placeholder="任意模型名" list="sable-channel-models"
+        <input style={input} value={ch.model} placeholder="任意模型名" list="xuanyao-channel-models"
           onChange={(e) => updateChannel(ch.id, { model: e.target.value })} />
-        <datalist id="sable-channel-models">
+        <datalist id="xuanyao-channel-models">
           {modelList(ch).map((m) => <option key={m} value={m} />)}
         </datalist>
       </div>
