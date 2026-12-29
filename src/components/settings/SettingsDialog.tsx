@@ -38,7 +38,7 @@ import { ChannelSettings } from './ChannelSettings.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 import { xuanyaoIcon } from '../../assets/xuanyao-icon.js'
-import { getAuthBase, getAuthUser, login, logout, register, sendCode, setAuthBase } from '../../services/auth.js'
+import { getAuthUser, login, logout, register } from '../../services/auth.js'
 
 /**
  * 设置弹窗：分「通用设置」（主题、语言、朗读音色、位置）与「数据管理」（API Key、导入、导出、删除）。
@@ -197,8 +197,8 @@ const ProfileRow = () => {
 }
 
 
-/** 登录页：邮箱 + 全球手机号，接自研账号后端（server/，Workers+D1）。
- *  密码登录 / 验证码登录 / 注册（验证码+设密码）。后端地址可填，部署见 server/README。 */
+/** 登录页：邮箱 + 全球手机号，后端逻辑内置 app 本地运行（services/auth.ts），
+ *  账号库与密码哈希存本机，不部署、不连服务器，离线可用。 */
 const COUNTRY_CODES: [string, string][] = [
   ['+86', '中国大陆'], ['+852', '中国香港'], ['+853', '中国澳门'], ['+886', '中国台湾'],
   ['+1', '美国/加拿大'], ['+44', '英国'], ['+81', '日本'], ['+82', '韩国'],
@@ -213,13 +213,11 @@ const LoginSection = ({ onBack }: { onBack: () => void }) => {
   const locale = useSettings((state) => state.locale)
   const zh = locale === 'zh-CN'
   const [tab, setTab] = useState<'email' | 'phone'>('email')
-  const [mode, setMode] = useState<'password' | 'code' | 'register'>('password')
+  const [mode, setMode] = useState<'password' | 'register'>('password')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('+86')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
-  const [otp, setOtp] = useState('')
-  const [base, setBase] = useState(getAuthBase)
   const [user, setUser] = useState(getAuthUser)
   const [busy, setBusy] = useState(false)
   const target = tab === 'email' ? email.trim().toLowerCase() : `${code}${phone.replace(/\D/g, '')}`
@@ -227,16 +225,10 @@ const LoginSection = ({ onBack }: { onBack: () => void }) => {
     setBusy(true)
     try { await fn() } catch (e) { showToast(e instanceof Error ? e.message : '失败') } finally { setBusy(false) }
   }
-  const onSendCode = () => run(async () => {
-    setAuthBase(base)
-    const r = await sendCode(tab, target)
-    showToast(r.devCode ? `开发模式验证码：${r.devCode}` : (zh ? '验证码已发送' : 'Code sent'))
-  })
   const onSubmit = () => run(async () => {
-    setAuthBase(base)
     const u = mode === 'register'
-      ? await register(tab, target, password, otp)
-      : await login(tab, target, mode === 'code' ? { code: otp } : { password })
+      ? await register(tab, target, password)
+      : await login(tab, target, password)
     setUser(u)
     showToast(zh ? `已登录：${u.nickname}` : `Signed in: ${u.nickname}`)
   })
@@ -259,7 +251,7 @@ const LoginSection = ({ onBack }: { onBack: () => void }) => {
         <button type="button" className={tab === 'phone' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('phone')}>{zh ? '手机号' : 'Phone'}</button>
       </div>
       <div className={styles.loginTabs}>
-        {([['password', '密码登录'], ['code', '验证码登录'], ['register', '注册']] as const).map(([m, label]) => (
+        {([['password', '密码登录'], ['register', '注册']] as const).map(([m, label]) => (
           <button key={m} type="button" className={mode === m ? styles.loginTabActive : styles.loginTab} onClick={() => setMode(m)}>{zh ? label : m}</button>
         ))}
       </div>
@@ -276,28 +268,16 @@ const LoginSection = ({ onBack }: { onBack: () => void }) => {
               placeholder={zh ? '手机号' : 'Phone number'} value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
         )}
-        {mode !== 'code' ? (
-          <input className={styles.loginInput} type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-            placeholder={zh ? '密码（至少 8 位）' : 'Password (8+)'} value={password} onChange={(e) => setPassword(e.target.value)} />
-        ) : null}
-        {mode !== 'password' ? (
-          <div className={styles.loginCodeRow}>
-            <input className={styles.loginInput} inputMode="numeric" autoComplete="one-time-code"
-              placeholder={zh ? '6 位验证码' : '6-digit code'} value={otp} onChange={(e) => setOtp(e.target.value)} />
-            <button type="button" className={styles.loginSendCode} disabled={busy} onClick={onSendCode}>{zh ? '发验证码' : 'Send code'}</button>
-          </div>
-        ) : null}
-        <input className={styles.loginInput} type="url" inputMode="url"
-          placeholder={zh ? '账号后端地址（部署后填，如 https://xuanyao-auth.xxx.workers.dev）' : 'Auth backend URL'}
-          value={base} onChange={(e) => setBase(e.target.value)} />
+        <input className={styles.loginInput} type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+          placeholder={zh ? '密码（至少 8 位）' : 'Password (8+)'} value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <button type="button" className={styles.loginSubmit} disabled={busy} onClick={onSubmit}>
         {mode === 'register' ? (zh ? '注册并登录' : 'Register') : (zh ? '登录' : 'Sign in')}
       </button>
       <p className={styles.loginHint}>
         {zh
-          ? '自研账号后端（Cloudflare Workers + D1）：密码哈希存储，邮箱和全球手机号都能注册登录。后端未部署前填地址也连不上，部署步骤见仓库 server/README。'
-          : 'Self-hosted auth backend (Workers + D1). Deploy per server/README, then fill the backend URL.'}
+          ? '账号内置在 app 本地运行：密码加盐哈希存这台设备，不连服务器、离线可用。换机或清数据后账号不迁移，需重新注册。'
+          : 'Accounts run locally in the app: salted password hashes on this device, no server, works offline. Clearing data or switching devices requires re-registering.'}
       </p>
     </div>
   )
