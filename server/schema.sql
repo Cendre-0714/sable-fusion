@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS users(
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL, nickname TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS codes(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT NOT NULL, kind TEXT NOT NULL,
+  code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_codes_target ON codes(target, created_at);

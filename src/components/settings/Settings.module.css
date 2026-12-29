@@ -574,3 +574,11 @@
   font-weight: 600; cursor: pointer;
 }
 .loginHint { padding: 12px 2px 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-tertiary); }
+.loginStack { display: flex; flex-direction: column; gap: 10px; }
+.loginCodeRow { display: flex; gap: 8px; }
+.loginCodeRow .loginInput { flex: 1; }
+.loginSendCode {
+  height: 48px; padding: 0 14px; border-radius: 12px; white-space: nowrap; cursor: pointer;
+  border: 1px solid rgba(27,27,31,.12); background: #fff; font: inherit; font-size: 14px;
+}
+.loginSendCode:disabled, .loginSubmit:disabled { opacity: .55; cursor: default; }

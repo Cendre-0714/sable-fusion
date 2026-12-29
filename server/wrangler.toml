@@ -1,0 +1,15 @@
+name = "xuanyao-auth"
+main = "src/index.js"
+compatibility_date = "2026-12-29"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "xuanyao-auth"
+database_id = "REPLACE_WITH_D1_ID"
+
+[vars]
+# ALLOWED_ORIGIN = "https://cendre-0714.github.io"
+# DEV_MODE = "1"   # 仅开发：未配置投递时回 devCode，生产勿开
+# MAIL_FROM = "玄曜 <noreply@your-domain>"
+# SMS_WEBHOOK_URL = "https://your-sms-gateway/send"
+# 密钥用 wrangler secret put：JWT_SECRET / RESEND_API_KEY / SMS_WEBHOOK_TOKEN

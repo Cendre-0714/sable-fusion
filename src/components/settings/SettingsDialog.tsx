@@ -38,6 +38,7 @@ import { ChannelSettings } from './ChannelSettings.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 import { xuanyaoIcon } from '../../assets/xuanyao-icon.js'
+import { getAuthBase, getAuthUser, login, logout, register, sendCode, setAuthBase } from '../../services/auth.js'
 
 /**
  * 设置弹窗：分「通用设置」（主题、语言、朗读音色、位置）与「数据管理」（API Key、导入、导出、删除）。
@@ -196,8 +197,8 @@ const ProfileRow = () => {
 }
 
 
-/** 登录页：邮箱 + 全球手机号（区号可选），本地账号存本机；不接微信、不抄第三方账号体系。
- *  当前为本地资料登录（无服务器验证），填好即记在本机，昵称同步到个人区。 */
+/** 登录页：邮箱 + 全球手机号，接自研账号后端（server/，Workers+D1）。
+ *  密码登录 / 验证码登录 / 注册（验证码+设密码）。后端地址可填，部署见 server/README。 */
 const COUNTRY_CODES: [string, string][] = [
   ['+86', '中国大陆'], ['+852', '中国香港'], ['+853', '中国澳门'], ['+886', '中国台湾'],
   ['+1', '美国/加拿大'], ['+44', '英国'], ['+81', '日本'], ['+82', '韩国'],
@@ -212,70 +213,91 @@ const LoginSection = ({ onBack }: { onBack: () => void }) => {
   const locale = useSettings((state) => state.locale)
   const zh = locale === 'zh-CN'
   const [tab, setTab] = useState<'email' | 'phone'>('email')
+  const [mode, setMode] = useState<'password' | 'code' | 'register'>('password')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('+86')
   const [phone, setPhone] = useState('')
-  const [saved, setSaved] = useState(() => {
-    try { return localStorage.getItem('xuanyao:account') || '' } catch { return '' }
-  })
-  const submit = () => {
-    const account = tab === 'email' ? email.trim() : `${code} ${phone.trim()}`
-    const valid = tab === 'email'
-      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account)
-      : phone.replace(/\D/g, '').length >= 6
-    if (!valid) {
-      showToast(zh ? '格式不对，再检查一下' : 'Invalid format')
-      return
-    }
-    try {
-      localStorage.setItem('xuanyao:account', account)
-      localStorage.setItem('xuanyao:nickname', tab === 'email' ? account.split('@')[0] : account)
-    } catch { /* 本地存储不可用 */ }
-    setSaved(account)
-    showToast(zh ? '已登录（本地账号）' : 'Signed in (local account)')
+  const [password, setPassword] = useState('')
+  const [otp, setOtp] = useState('')
+  const [base, setBase] = useState(getAuthBase)
+  const [user, setUser] = useState(getAuthUser)
+  const [busy, setBusy] = useState(false)
+  const target = tab === 'email' ? email.trim().toLowerCase() : `${code}${phone.replace(/\D/g, '')}`
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    try { await fn() } catch (e) { showToast(e instanceof Error ? e.message : '失败') } finally { setBusy(false) }
   }
+  const onSendCode = () => run(async () => {
+    setAuthBase(base)
+    const r = await sendCode(tab, target)
+    showToast(r.devCode ? `开发模式验证码：${r.devCode}` : (zh ? '验证码已发送' : 'Code sent'))
+  })
+  const onSubmit = () => run(async () => {
+    setAuthBase(base)
+    const u = mode === 'register'
+      ? await register(tab, target, password, otp)
+      : await login(tab, target, mode === 'code' ? { code: otp } : { password })
+    setUser(u)
+    showToast(zh ? `已登录：${u.nickname}` : `Signed in: ${u.nickname}`)
+  })
   return (
     <div>
       <button type="button" className={styles.navRow} onClick={onBack}>
         <span className={styles.navRowLabel}>‹ {zh ? '返回设置' : 'Back'}</span>
       </button>
       <GroupTitle zh="登录玄曜" en="Sign in to Xuanyao" />
-      {saved ? (
+      {user ? (
         <div className={styles.navRow}>
-          <span className={styles.navRowLabel}>{zh ? '当前账号' : 'Account'}：{saved}</span>
+          <span className={styles.navRowLabel}>{user.nickname} · {user.target}</span>
+          <button type="button" className={styles.loginSendCode} onClick={() => { logout(); setUser(null) }}>
+            {zh ? '退出登录' : 'Log out'}
+          </button>
         </div>
       ) : null}
       <div className={styles.loginTabs}>
-        <button type="button" className={tab === 'email' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('email')}>
-          {zh ? '邮箱登录' : 'Email'}
-        </button>
-        <button type="button" className={tab === 'phone' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('phone')}>
-          {zh ? '手机号登录' : 'Phone'}
-        </button>
+        <button type="button" className={tab === 'email' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('email')}>{zh ? '邮箱' : 'Email'}</button>
+        <button type="button" className={tab === 'phone' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('phone')}>{zh ? '手机号' : 'Phone'}</button>
       </div>
-      {tab === 'email' ? (
-        <input className={styles.loginInput} type="email" inputMode="email" autoComplete="email"
-          placeholder={zh ? '邮箱地址' : 'Email address'} value={email}
-          onChange={(e) => setEmail(e.target.value)} />
-      ) : (
-        <div className={styles.loginPhoneRow}>
-          <select className={styles.loginCode} value={code} onChange={(e) => setCode(e.target.value)} aria-label="country code">
-            {COUNTRY_CODES.map(([c, name]) => (
-              <option key={c} value={c}>{name} {c}</option>
-            ))}
-          </select>
-          <input className={styles.loginInput} type="tel" inputMode="tel" autoComplete="tel"
-            placeholder={zh ? '手机号' : 'Phone number'} value={phone}
-            onChange={(e) => setPhone(e.target.value)} />
-        </div>
-      )}
-      <button type="button" className={styles.loginSubmit} onClick={submit}>
-        {zh ? '登录 / 注册' : 'Sign in / Register'}
+      <div className={styles.loginTabs}>
+        {([['password', '密码登录'], ['code', '验证码登录'], ['register', '注册']] as const).map(([m, label]) => (
+          <button key={m} type="button" className={mode === m ? styles.loginTabActive : styles.loginTab} onClick={() => setMode(m)}>{zh ? label : m}</button>
+        ))}
+      </div>
+      <div className={styles.loginStack}>
+        {tab === 'email' ? (
+          <input className={styles.loginInput} type="email" inputMode="email" autoComplete="email"
+            placeholder={zh ? '邮箱地址' : 'Email address'} value={email} onChange={(e) => setEmail(e.target.value)} />
+        ) : (
+          <div className={styles.loginPhoneRow}>
+            <select className={styles.loginCode} value={code} onChange={(e) => setCode(e.target.value)} aria-label="country code">
+              {COUNTRY_CODES.map(([c, name]) => <option key={c} value={c}>{name} {c}</option>)}
+            </select>
+            <input className={styles.loginInput} type="tel" inputMode="tel" autoComplete="tel"
+              placeholder={zh ? '手机号' : 'Phone number'} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+        )}
+        {mode !== 'code' ? (
+          <input className={styles.loginInput} type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+            placeholder={zh ? '密码（至少 8 位）' : 'Password (8+)'} value={password} onChange={(e) => setPassword(e.target.value)} />
+        ) : null}
+        {mode !== 'password' ? (
+          <div className={styles.loginCodeRow}>
+            <input className={styles.loginInput} inputMode="numeric" autoComplete="one-time-code"
+              placeholder={zh ? '6 位验证码' : '6-digit code'} value={otp} onChange={(e) => setOtp(e.target.value)} />
+            <button type="button" className={styles.loginSendCode} disabled={busy} onClick={onSendCode}>{zh ? '发验证码' : 'Send code'}</button>
+          </div>
+        ) : null}
+        <input className={styles.loginInput} type="url" inputMode="url"
+          placeholder={zh ? '账号后端地址（部署后填，如 https://xuanyao-auth.xxx.workers.dev）' : 'Auth backend URL'}
+          value={base} onChange={(e) => setBase(e.target.value)} />
+      </div>
+      <button type="button" className={styles.loginSubmit} disabled={busy} onClick={onSubmit}>
+        {mode === 'register' ? (zh ? '注册并登录' : 'Register') : (zh ? '登录' : 'Sign in')}
       </button>
       <p className={styles.loginHint}>
         {zh
-          ? '邮箱和全球手机号都能登录。当前是本地账号，资料只存在这台设备上，不上传服务器。'
-          : 'Email or global phone. Local account only, stored on this device.'}
+          ? '自研账号后端（Cloudflare Workers + D1）：密码哈希存储，邮箱和全球手机号都能注册登录。后端未部署前填地址也连不上，部署步骤见仓库 server/README。'
+          : 'Self-hosted auth backend (Workers + D1). Deploy per server/README, then fill the backend URL.'}
       </p>
     </div>
   )
