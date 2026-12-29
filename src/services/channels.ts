@@ -46,7 +46,7 @@ const initial = (): State => {
   return { channels: [deepseek], activeId: deepseek.id }
 }
 
-export const useChannels = create<State>(() => initial())
+export const useChannels = create<State>(() => { const s = initial(); write(JSON.stringify(s)); return s })
 const save = (s: State) => { useChannels.setState(s); write(JSON.stringify(s)) }
 
 export const activeChannel = (): Channel =>

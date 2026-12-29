@@ -5,6 +5,7 @@ import {
 } from '../../services/channels.js'
 import { fetchChannelModels, testChannel } from '../../services/api/client.js'
 import { Button } from '../base/Button.js'
+import { showToast } from '../base/toastState.js'
 
 const box: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 0', fontSize: 14 }
 const row: CSSProperties = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }
@@ -28,7 +29,7 @@ export const ChannelSettings = () => {
   if (!ch) {return null}
   const run = async (fn: () => Promise<string>) => {
     setBusy(true); setStatus('')
-    try { setStatus(await fn()) } catch (e) { setStatus(`失败：${e instanceof Error ? e.message : String(e)}`) }
+    try { const m = await fn(); setStatus(m); showToast(m) } catch (e) { const m = `失败：${e instanceof Error ? e.message : String(e)}`; setStatus(m); showToast(m) }
     finally { setBusy(false) }
   }
   return (
