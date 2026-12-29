@@ -364,7 +364,9 @@ const loadBuiltin = (model: string, onProgress?: (text: string) => void) => {
     const promise = (async (): Promise<BuiltinEngine> => {
       const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator
       if (meta.gpuOnly && !hasGpu) {
-        throw new Error(`${meta.label} 需要 WebGPU，当前浏览器/设备不支持。请在设置›模型渠道把内置模型切到 Qwen3-1.7B，或添加 API 渠道。`)
+        // 安卓 WebView 多半没有 WebGPU：自动降到 1.7B（wasm q8 约 1.75GB，会慢），不让默认内置直接报错
+        onProgress?.(`${meta.label} 需要 WebGPU，当前设备不支持，自动切到 Qwen3-1.7B（首次约 1.75GB）`)
+        return loadBuiltin('onnx-community/Qwen3-1.7B-ONNX', onProgress)
       }
       const tf = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js' as string)
       tf.env.allowLocalModels = false
