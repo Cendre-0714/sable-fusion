@@ -1122,7 +1122,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const settings = useSettings.getState()
         const events = custom
           ? streamChannel(
-              channel.keys.trim() || channel.format === 'webllm' ? channel : { ...channel, keys: settings.apiKey ?? '' },
+              channel.keys.trim() || channel.format === 'webllm' || channel.format === 'builtin' ? channel : { ...channel, keys: settings.apiKey ?? '' },
               [
                 {
                   role: 'system',

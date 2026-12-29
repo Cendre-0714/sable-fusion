@@ -57,9 +57,10 @@ export const ChannelSettings = () => {
           <option value="openai-responses">openai-responses</option>
           <option value="anthropic-messages">anthropic-messages</option>
           <option value="webllm">本地 WebLLM</option>
+          <option value="builtin">玄曜内置（免 Key）</option>
         </select>
       </div>
-      {ch.format !== 'webllm' ? (
+      {ch.format !== 'webllm' && ch.format !== 'builtin' ? (
         <>
           <input style={input} value={ch.baseUrl} placeholder="Base URL，如 https://api.example.com/v1"
             onChange={(e) => updateChannel(ch.id, { baseUrl: e.target.value })} />
@@ -67,7 +68,7 @@ export const ChannelSettings = () => {
             onChange={(e) => updateChannel(ch.id, { keys: e.target.value })} />
         </>
       ) : (
-        <div style={{ opacity: 0.7, fontSize: 13 }}>本地小模型在浏览器里跑，首次使用下载权重（约 2–3GB，建议 Wi-Fi），之后离线可用。需要 WebGPU。</div>
+        <div style={{ opacity: 0.7, fontSize: 13 }}>{ch.format === 'builtin' ? '玄曜内置 Qwen2.5-0.5B：不用填 Key，首次发送自动加载约 490MB 并缓存，之后离线可用。质量有限，强模型请加渠道。' : '本地小模型在浏览器里跑，首次使用下载权重（约 2–3GB，建议 Wi-Fi），之后离线可用。需要 WebGPU。'}</div>
       )}
       <textarea style={{ ...input, minHeight: 64 }} value={ch.models} placeholder={'模型列表，一行一个，任意填'}
         onChange={(e) => updateChannel(ch.id, { models: e.target.value })} />

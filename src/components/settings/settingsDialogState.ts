@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useSettings } from '../../services/settings.js'
+import { activeChannel } from '../../services/channels.js'
 
 /** 设置弹窗的分组：通用设置 / 数据管理 */
 export type SettingsSection = 'general' | 'data'
@@ -17,6 +18,11 @@ export const closeSettings = () => useSettingsDialog.setState({ open: false })
 
 /** 当前服务未配置好时打开设置并选中所在的「数据管理」，返回是否已配置好 */
 export const ensureApiKey = () => {
+  const channel = activeChannel()
+  // 玄曜内置 / 本地 WebLLM 免 Key，自带 Key 的渠道也不拦
+  if (channel.format === 'builtin' || channel.format === 'webllm' || channel.keys.trim()) {
+    return true
+  }
   const settings = useSettings.getState()
   if (settings.serviceType === 'custom') {
     if (

@@ -301,7 +301,7 @@ const channelHeaders = (ch: Channel, key: string): Record<string, string> =>
     : { Authorization: `Bearer ${key}` }
 
 export const fetchChannelModels = async (ch: Channel): Promise<string[]> => {
-  if (ch.format === 'webllm') {return ch.models.split('\n').map((s) => s.trim()).filter(Boolean)}
+  if (ch.format === 'webllm' || ch.format === 'builtin') {return ch.models.split('\n').map((s) => s.trim()).filter(Boolean)}
   if (!ch.baseUrl.trim()) {throw new ApiError('protocol', '先填 Base URL')}
   const key = nextKey(ch)
   if (!key) {throw new ApiError('protocol', '先填 API Key')}
@@ -343,12 +343,78 @@ const textEvents = (model: string) => {
   }
 }
 
+
+/** 玄曜内置模型：Qwen2.5-0.5B-Instruct（q4f16 约 483MB + 分词器 7MB）。
+ * 权重塞不进仓库（单文件超 GitHub 100MB 上限），首次发送从 Hugging Face CDN
+ * 自动加载并由浏览器缓存，之后离线可用；用户不用填 Key、不用手动下载。 */
+type BuiltinPipeline = (
+  messages: OpenAIMessage[],
+  options: Record<string, unknown>
+) => Promise<unknown>
+let builtinEngine: Promise<{ generate: BuiltinPipeline; TextStreamer: new (t: unknown, o: Record<string, unknown>) => unknown; tokenizer: unknown }> | null = null
+const loadBuiltin = (model: string, onProgress?: (text: string) => void) => {
+  builtinEngine ??= (async () => {
+    const tf = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js' as string)
+    tf.env.allowLocalModels = false
+    const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator
+    let lastPct = -10
+    const generate = await tf.pipeline('text-generation', model, {
+      dtype: hasGpu ? 'q4f16' : 'q8',
+      device: hasGpu ? 'webgpu' : 'wasm',
+      progress_callback: (p: { status?: string; progress?: number; file?: string }) => {
+        if (p.status === 'progress' && typeof p.progress === 'number' && p.progress - lastPct >= 10) {
+          lastPct = p.progress
+          onProgress?.(`玄曜内置模型加载中 ${Math.round(p.progress)}%（首次约 490MB，之后离线可用）`)
+        }
+      },
+    })
+    return { generate, TextStreamer: tf.TextStreamer, tokenizer: generate.tokenizer }
+  })().catch((e) => { builtinEngine = null; throw e })
+  return builtinEngine
+}
+
+async function* streamBuiltin(
+  model: string, messages: OpenAIMessage[], signal: AbortSignal,
+  onProgress?: (text: string) => void
+): AsyncGenerator<string> {
+  const notify = onProgress ?? ((text: string) => {
+    void import('../../components/base/toastState.js').then((m) => m.showToast(text, { duration: 8000 })).catch(() => {})
+  })
+  notify('玄曜内置模型加载中…（首次约 490MB，之后离线可用）')
+  const { generate, TextStreamer, tokenizer } = await loadBuiltin(model, notify)
+  const queue: string[] = []
+  let wake: (() => void) | null = null
+  let done = false
+  let failure: unknown = null
+  const streamer = new TextStreamer(tokenizer, {
+    skip_prompt: true, skip_special_tokens: true,
+    callback_function: (text: string) => { queue.push(text); wake?.(); wake = null },
+  })
+  const run = generate(messages.slice(-13), {
+    max_new_tokens: 512, do_sample: true, temperature: 0.7, top_p: 0.9, streamer,
+  }).then(() => { done = true; wake?.() }, (e: unknown) => { failure = e; done = true; wake?.() })
+  while (!done || queue.length) {
+    if (signal.aborted) {throw new DOMException('aborted', 'AbortError')}
+    if (!queue.length) {await new Promise<void>((r) => { wake = r })}
+    while (queue.length) {yield queue.shift() as string}
+  }
+  await run
+  if (failure) {throw failure instanceof Error ? failure : new Error(String(failure))}
+}
+
 export async function* streamChannel(
   ch: Channel, messages: OpenAIMessage[], signal: AbortSignal,
   onProgress?: (text: string) => void
 ): AsyncGenerator<MessageStreamEvent> {
   const model = ch.model.trim()
   const ev = textEvents(model)
+  if (ch.format === 'builtin') {
+    for await (const text of streamBuiltin(model, messages, signal, onProgress)) {
+      yield* ev.push(text)
+    }
+    yield* ev.done()
+    return
+  }
   if (ch.format === 'webllm') {
     // 本地小模型：首次使用从 CDN 加载 WebLLM 并下载模型权重（浏览器缓存）
     onProgress?.('正在加载本地模型（首次需下载，请用 Wi-Fi）…')

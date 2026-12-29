@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 /** 模型渠道（自写，参考 dsh Go 的渠道设计思路）：模型不限制，任意填。 */
-export type ChannelFormat = 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'webllm'
+export type ChannelFormat = 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'webllm' | 'builtin'
 export type Channel = {
   id: string
   name: string
@@ -16,6 +16,7 @@ export type Channel = {
 }
 
 export const PRESETS: Omit<Channel, 'id' | 'keys' | 'model'>[] = [
+  { name: '玄曜内置（免 Key）', baseUrl: '', format: 'builtin', models: 'onnx-community/Qwen2.5-0.5B-Instruct', preset: 'builtin' },
   { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/anthropic/v1', format: 'anthropic-messages', models: 'deepseek-flash\ndeepseek-v4-pro', preset: 'deepseek' },
   { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', format: 'openai-responses', models: 'gpt-5.5\ngpt-5.5-mini', preset: 'openai' },
   { name: 'Claude', baseUrl: 'https://api.anthropic.com/v1', format: 'anthropic-messages', models: 'claude-sonnet-4-5\nclaude-opus-4-5', preset: 'claude' },
@@ -44,10 +45,16 @@ type State = { channels: Channel[]; activeId: string }
 const initial = (): State => {
   try {
     const saved = JSON.parse(read() ?? 'null') as State | null
-    if (saved?.channels?.length) {return saved}
+    if (saved?.channels?.length) {
+      if (!saved.channels.some((c) => c.format === 'builtin')) {
+        const builtin = makeChannel({ ...PRESETS[0], model: PRESETS[0].models })
+        return { channels: [builtin, ...saved.channels], activeId: saved.activeId }
+      }
+      return saved
+    }
   } catch { /* ignore */ }
-  const deepseek = makeChannel({ ...PRESETS[0], model: 'deepseek-flash' })
-  return { channels: [deepseek], activeId: deepseek.id }
+  const builtin = makeChannel({ ...PRESETS[0], model: PRESETS[0].models })
+  return { channels: [builtin], activeId: builtin.id }
 }
 
 export const useChannels = create<State>(() => { const s = initial(); write(JSON.stringify(s)); return s })
