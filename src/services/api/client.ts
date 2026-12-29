@@ -416,6 +416,65 @@ const stripThink = () => {
   }
 }
 
+/** 安卓 App 原生内置：Qwen3-4B Q4_K_M GGUF 权重真在 APK assets 里，
+ * 首次解压到应用目录，llama.cpp 离线生成，不下载、不填 Key。 */
+type XuanyaoNativeBridge = {
+  isAvailable: () => boolean
+  generate: (id: string, prompt: string) => void
+  stop: () => void
+}
+const nativeBridge = (): XuanyaoNativeBridge | null => {
+  const b = (globalThis as { XuanyaoNative?: XuanyaoNativeBridge }).XuanyaoNative
+  try { return b && b.isAvailable() ? b : null } catch { return null }
+}
+async function* streamNativeBuiltin(
+  bridge: XuanyaoNativeBridge, messages: OpenAIMessage[], signal: AbortSignal,
+  onProgress?: (text: string) => void
+): AsyncGenerator<string> {
+  const recent = messages.slice(-13)
+  const hasSys = recent.some((m) => m.role === 'system')
+  const prompt = [
+    ...(hasSys ? [] : [{ role: 'system', content: '你是玄曜，回答简洁有用。' }]),
+    ...recent,
+  ].map((m) => `<|im_start|>${m.role}\n${m.content}${m.role === 'system' ? '\n/no_think' : ''}<|im_end|>`).join('\n')
+    + '\n<|im_start|>assistant\n'
+  const id = `native-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const queue: string[] = []
+  let wake: (() => void) | null = null
+  let done = false
+  let failure: string | null = null
+  const g = globalThis as Record<string, unknown>
+  const prevToken = g.__xuanyaoNativeToken
+  const prevDone = g.__xuanyaoNativeDone
+  const prevError = g.__xuanyaoNativeError
+  const prevStatus = g.__xuanyaoNativeStatus
+  g.__xuanyaoNativeToken = (rid: string, text: string) => { if (rid === id) { queue.push(text); wake?.(); wake = null } }
+  g.__xuanyaoNativeDone = (rid: string) => { if (rid === id) { done = true; wake?.(); wake = null } }
+  g.__xuanyaoNativeError = (rid: string, text: string) => { if (rid === id) { failure = text; done = true; wake?.(); wake = null } }
+  g.__xuanyaoNativeStatus = (rid: string, text: string) => { if (rid === id) { onProgress?.(text) } }
+  onProgress?.('玄曜内置 Qwen3-4B（包内权重，离线生成）准备中…')
+  bridge.generate(id, prompt)
+  const filter = stripThink()
+  try {
+    while (!done || queue.length) {
+      if (signal.aborted) { bridge.stop(); throw new DOMException('aborted', 'AbortError') }
+      if (!queue.length) { await new Promise<void>((r) => { wake = r }) }
+      while (queue.length) {
+        const text = filter.push(queue.shift() as string)
+        if (text) { yield text }
+      }
+    }
+    const tail = filter.flush()
+    if (tail) { yield tail }
+    if (failure) { throw new Error(failure) }
+  } finally {
+    g.__xuanyaoNativeToken = prevToken
+    g.__xuanyaoNativeDone = prevDone
+    g.__xuanyaoNativeError = prevError
+    g.__xuanyaoNativeStatus = prevStatus
+  }
+}
+
 async function* streamBuiltin(
   model: string, messages: OpenAIMessage[], signal: AbortSignal,
   onProgress?: (text: string) => void
@@ -424,7 +483,7 @@ async function* streamBuiltin(
   const notify = onProgress ?? ((text: string) => {
     void import('../../components/base/toastState.js').then((m) => m.showToast(text, { duration: 8000 })).catch(() => {})
   })
-  notify(`玄曜内置 ${meta.label} 加载中…（首次${meta.size}，建议 Wi-Fi，之后离线可用）`)
+  notify(`玄曜内置 ${meta.label} 加载中…（首次${meta.size}，WiFi 和流量都能下载，之后离线可用）`)
   const { generate, TextStreamer, tokenizer } = await loadBuiltin(model, notify)
   const queue: string[] = []
   let wake: (() => void) | null = null
@@ -462,7 +521,11 @@ export async function* streamChannel(
   const model = ch.model.trim()
   const ev = textEvents(model)
   if (ch.format === 'builtin') {
-    for await (const text of streamBuiltin(model, messages, signal, onProgress)) {
+    const bridge = nativeBridge()
+    const source = bridge
+      ? streamNativeBuiltin(bridge, messages, signal, onProgress)
+      : streamBuiltin(model, messages, signal, onProgress)
+    for await (const text of source) {
       yield* ev.push(text)
     }
     yield* ev.done()
@@ -470,7 +533,7 @@ export async function* streamChannel(
   }
   if (ch.format === 'webllm') {
     // 本地小模型：首次使用从 CDN 加载 WebLLM 并下载模型权重（浏览器缓存）
-    onProgress?.('正在加载本地模型（首次需下载，请用 Wi-Fi）…')
+    onProgress?.('正在加载本地模型（首次需下载，WiFi 和流量都能下载）…')
     const webllm = await import(/* @vite-ignore */ 'https://esm.run/@mlc-ai/web-llm' as string)
     const engine = await webllm.CreateMLCEngine(model, {
       initProgressCallback: (p: { text: string }) => onProgress?.(p.text),

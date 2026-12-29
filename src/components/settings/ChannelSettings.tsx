@@ -68,7 +68,7 @@ export const ChannelSettings = () => {
             onChange={(e) => updateChannel(ch.id, { keys: e.target.value })} />
         </>
       ) : (
-        <div style={{ opacity: 0.7, fontSize: 13 }}>{ch.format === 'builtin' ? '玄曜内置默认 Qwen3-4B：不用填 Key，首次发送自动加载约 2.84GB 并缓存，之后离线可用，需要 WebGPU 和足够内存，建议 Wi-Fi。无 WebGPU 时自动降到 Qwen3-1.7B（wasm 约 1.75GB，会慢）；弱设备也可手动切 1.7B（WebGPU 约 1.44GB）。' : '本地小模型在浏览器里跑，首次使用下载权重（约 2–3GB，建议 Wi-Fi），之后离线可用。需要 WebGPU。'}</div>
+        <div style={{ opacity: 0.7, fontSize: 13 }}>{ch.format === 'builtin' ? '玄曜内置默认 Qwen3-4B：不用填 Key，首次发送自动加载约 2.84GB 并缓存，之后离线可用，需要 WebGPU 和足够内存，WiFi 和流量都能下载。无 WebGPU 时自动降到 Qwen3-1.7B（wasm 约 1.75GB，会慢）；弱设备也可手动切 1.7B（WebGPU 约 1.44GB）。' : '本地小模型在浏览器里跑，首次使用下载权重（约 2–3GB，WiFi 和流量都能下载），之后离线可用。需要 WebGPU。'}</div>
       )}
       <textarea style={{ ...input, minHeight: 64 }} value={ch.models} placeholder={'模型列表，一行一个，任意填'}
         onChange={(e) => updateChannel(ch.id, { models: e.target.value })} />
