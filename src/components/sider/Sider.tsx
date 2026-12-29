@@ -22,7 +22,8 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const sessions = useChatStore((state) => state.sessions)
   const activeId = useChatStore((state) => state.activeId)
   const [now, setNow] = useState(Date.now)
-  const groups = useMemo(() => groupSessions(sessions, now, t), [sessions, now, t])
+  const [query, setQuery] = useState('')
+  const groups = useMemo(() => groupSessions(query.trim() ? sessions.filter((x) => (x.title || '').toLowerCase().includes(query.trim().toLowerCase())) : sessions, now, t), [sessions, now, t, query])
   const [deleting, setDeleting] = useState<SessionSummary | null>(null)
   const [deletePending, setDeletePending] = useState(false)
 
@@ -80,6 +81,13 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         </span>
         {t('newChat')}
       </button>
+      <input
+        className={styles.searchBox}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t('commandPalettePlaceholder')}
+        aria-label={t('commandPalettePlaceholder')}
+      />
       <div className={styles.listWrap}>
         <div className={styles.list}>
           {groups.map((group) => (
@@ -99,6 +107,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
       </div>
       <div className={styles.bottom}>
         <button type="button" className={styles.settings} onClick={() => openSettings('general')}>
+          <img className={styles.settingsAvatar} src={xuanyaoIcon} alt="" aria-hidden="true" />
           <span className={styles.settingsIcon}>
             <IconSettingsOutline16 />
           </span>

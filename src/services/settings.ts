@@ -87,10 +87,10 @@ const initialLocation = (): UserLocation | null => {
   }
 }
 
-/** 未保存过时跟随系统 */
+/** 打开 app 默认浅色；用户明确选过才用保存值 */
 const initialThemePreference = (): ThemePreference => {
   const saved = read(KEYS.themePreference)
-  return saved === 'light' || saved === 'dark' ? saved : 'system'
+  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
 }
 
 /** 未保存过时使用服务端默认音色 stella（海星） */
