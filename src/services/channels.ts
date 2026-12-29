@@ -40,7 +40,7 @@ type State = { channels: Channel[]; activeId: string }
 const initial = (): State => {
   try {
     const saved = JSON.parse(read() ?? 'null') as State | null
-    if (saved?.channels?.length) return saved
+    if (saved?.channels?.length) {return saved}
   } catch { /* ignore */ }
   const deepseek = makeChannel({ ...PRESETS[0], model: 'deepseek-flash' })
   return { channels: [deepseek], activeId: deepseek.id }
@@ -65,7 +65,7 @@ export const updateChannel = (id: string, patch: Partial<Channel>) => {
 export const removeChannel = (id: string) => {
   const s = useChannels.getState()
   const channels = s.channels.filter((c) => c.id !== id)
-  if (!channels.length) return
+  if (!channels.length) {return}
   save({ channels, activeId: s.activeId === id ? channels[0].id : s.activeId })
 }
 export const setActiveChannel = (id: string) => save({ ...useChannels.getState(), activeId: id })
@@ -74,7 +74,7 @@ export const setActiveChannel = (id: string) => save({ ...useChannels.getState()
 const rotation = new Map<string, number>()
 export const nextKey = (ch: Channel): string => {
   const keys = ch.keys.split('\n').map((k) => k.trim()).filter(Boolean)
-  if (!keys.length) return ''
+  if (!keys.length) {return ''}
   const i = rotation.get(ch.id) ?? 0
   rotation.set(ch.id, i + 1)
   return keys[i % keys.length]

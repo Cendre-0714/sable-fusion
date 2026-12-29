@@ -25,7 +25,7 @@ export const ChannelSettings = () => {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const ch = channels.find((c) => c.id === activeId) ?? channels[0]
-  if (!ch) return null
+  if (!ch) {return null}
   const run = async (fn: () => Promise<string>) => {
     setBusy(true); setStatus('')
     try { setStatus(await fn()) } catch (e) { setStatus(`失败：${e instanceof Error ? e.message : String(e)}`) }
@@ -81,7 +81,7 @@ export const ChannelSettings = () => {
       <div style={row}>
         <Button size="m" disabled={busy} onClick={() => void run(async () => {
           const models = await fetchChannelModels(ch)
-          if (models.length) updateChannel(ch.id, { models: models.join('\n'), model: ch.model || models[0] })
+          if (models.length) {updateChannel(ch.id, { models: models.join('\n'), model: ch.model || models[0] })}
           return `拉取到 ${models.length} 个模型`
         })}>拉取 /models</Button>
         <Button size="m" disabled={busy} onClick={() => void run(async () =>

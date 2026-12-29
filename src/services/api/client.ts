@@ -301,7 +301,7 @@ const channelHeaders = (ch: Channel, key: string): Record<string, string> =>
     : { Authorization: `Bearer ${key}` }
 
 export const fetchChannelModels = async (ch: Channel): Promise<string[]> => {
-  if (ch.format === 'webllm') return ch.models.split('\n').map((s) => s.trim()).filter(Boolean)
+  if (ch.format === 'webllm') {return ch.models.split('\n').map((s) => s.trim()).filter(Boolean)}
   const res = await request(`${cleanBaseUrl(ch.baseUrl)}/models`, {
     method: 'GET', headers: channelHeaders(ch, nextKey(ch)),
   })
@@ -316,7 +316,7 @@ const textEvents = (model: string) => {
   let started = false
   return {
     *push(text: string): Generator<MessageStreamEvent> {
-      if (!text) return
+      if (!text) {return}
       if (!started) {
         started = true
         yield { type: 'message_start', message: { id: 'channel', model } }
@@ -351,7 +351,7 @@ export async function* streamChannel(
     })
     const stream = await engine.chat.completions.create({ messages, stream: true })
     for await (const chunk of stream) {
-      if (signal.aborted) throw new DOMException('aborted', 'AbortError')
+      if (signal.aborted) {throw new DOMException('aborted', 'AbortError')}
       yield* ev.push(chunk.choices?.[0]?.delta?.content ?? '')
     }
     yield* ev.done()
@@ -374,18 +374,18 @@ export async function* streamChannel(
     headers: { ...channelHeaders(ch, key), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify(body), signal,
   })
-  if (!response.body) throw new ApiError('protocol', '')
+  if (!response.body) {throw new ApiError('protocol', '')}
   for await (const { data } of readServerSentEvents(response.body, signal)) {
-    if (data === '[DONE]') break
+    if (data === '[DONE]') {break}
     let payload: Record<string, unknown>
     try { payload = JSON.parse(data) as Record<string, unknown> } catch { continue }
-    if (isErrorBody(payload)) throw new ApiError('stream', payload.error.message)
+    if (isErrorBody(payload)) {throw new ApiError('stream', payload.error.message)}
     let text = ''
     if (isAnthropic) {
       const delta = payload.delta as { type?: string; text?: string } | undefined
-      if (payload.type === 'content_block_delta' && delta?.type === 'text_delta') text = delta.text ?? ''
+      if (payload.type === 'content_block_delta' && delta?.type === 'text_delta') {text = delta.text ?? ''}
     } else if (isResponses) {
-      if (payload.type === 'response.output_text.delta') text = String(payload.delta ?? '')
+      if (payload.type === 'response.output_text.delta') {text = String(payload.delta ?? '')}
     } else {
       const choices = payload.choices as Array<{ delta?: { content?: string } }> | undefined
       text = choices?.[0]?.delta?.content ?? ''
