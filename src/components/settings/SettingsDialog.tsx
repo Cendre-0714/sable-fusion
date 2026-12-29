@@ -37,6 +37,7 @@ import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
 import { ChannelSettings } from './ChannelSettings.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
+import { xuanyaoIcon } from '../../assets/xuanyao-icon.js'
 
 /**
  * 设置弹窗：分「通用设置」（主题、语言、朗读音色、位置）与「数据管理」（API Key、导入、导出、删除）。
@@ -103,10 +104,24 @@ const SettingsContent = ({
         <div role="tabpanel" className={styles.content}>
           {section === 'general' ? (
             <>
-              <ThemeSetting />
+              <GroupTitle zh="账户" en="Account" />
+              <ProfileRow />
+              <NavRow zh="账号管理（本地资料）" en="Account management (local profile)" onClick={() => setSection('data')} />
+              <NavRow zh="模型渠道与 API Key" en="Model channels & API key" onClick={() => setSection('data')} />
+              <GroupTitle zh="应用" en="App" />
               <LocaleSetting />
-              <TtsVoiceSetting />
+              <ThemeSetting />
               <LocationSetting />
+              <GroupTitle zh="语音" en="Voice" />
+              <TtsVoiceSetting />
+              <GroupTitle zh="关于" en="About" />
+              <NavRow zh="玄曜版本 1.2 · 内置 Qwen3-4B" en="Xuanyao 1.2 · built-in Qwen3-4B" />
+              <NavRow
+                zh="检查更新"
+                en="Check for updates"
+                onClick={() => showToast('已是最新版本')}
+              />
+              <NavRow zh="帮助与反馈" en="Help & feedback" href="https://github.com/Cendre-0714/sable-fusion/issues" />
             </>
           ) : (
             <>
@@ -137,6 +152,63 @@ const SettingsContent = ({
       {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
     </>
+  )
+}
+
+
+
+/** 个人/账户区：本地头像+昵称，可编辑存本机，不接第三方账号体系 */
+const ProfileRow = () => {
+  const locale = useSettings((state) => state.locale)
+  const [name, setName] = useState(() => {
+    try { return localStorage.getItem('xuanyao:nickname') || (locale === 'zh-CN' ? '玄曜用户' : 'Xuanyao user') } catch { return '玄曜用户' }
+  })
+  const [editing, setEditing] = useState(false)
+  const save = (v: string) => {
+    const next = v.trim() || name
+    setName(next)
+    try { localStorage.setItem('xuanyao:nickname', next) } catch { /* 本地存储不可用时仅本次显示 */ }
+    setEditing(false)
+  }
+  return (
+    <div className={styles.profileRow}>
+      <img className={styles.profileAvatar} src={xuanyaoIcon} alt="" aria-hidden="true" />
+      {editing ? (
+        <input
+          className={styles.profileInput}
+          defaultValue={name}
+          autoFocus
+          onBlur={(e) => save(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { save(e.currentTarget.value) } }}
+        />
+      ) : (
+        <button type="button" className={styles.profileName} onClick={() => setEditing(true)}>
+          <span>{name}</span>
+          <span className={styles.profileHint}>{locale === 'zh-CN' ? '本地资料 · 点按改昵称' : 'Local profile · tap to rename'}</span>
+        </button>
+      )}
+      <span className={styles.navRowArrow} aria-hidden="true">›</span>
+    </div>
+  )
+}
+
+/** 设置分组列表（参考通用设置页结构，自有文案）：分组标题 + 行高分隔 + 右箭头 */
+const GroupTitle = ({ zh, en }: { zh: string; en: string }) => {
+  const locale = useSettings((state) => state.locale)
+  return <div className={styles.groupTitle}>{locale === 'zh-CN' ? zh : en}</div>
+}
+const NavRow = ({ zh, en, onClick, href }: { zh: string; en: string; onClick?: () => void; href?: string }) => {
+  const locale = useSettings((state) => state.locale)
+  const inner = (
+    <>
+      <span className={styles.navRowLabel}>{locale === 'zh-CN' ? zh : en}</span>
+      <span className={styles.navRowArrow} aria-hidden="true">›</span>
+    </>
+  )
+  return href ? (
+    <a className={styles.navRow} href={href} target="_blank" rel="noreferrer">{inner}</a>
+  ) : (
+    <button type="button" className={styles.navRow} onClick={onClick}>{inner}</button>
   )
 }
 

@@ -350,12 +350,12 @@
 
 @media not all and (min-width: 768px) {
   .dialog {
-    align-self: flex-end;
-    width: 100%;
-    max-width: none;
-    height: calc(100% - 64px);
-    max-height: 800px;
-    border-radius: 24px 24px 0 0;
+    align-self: center;
+    width: calc(100vw - 32px);
+    max-width: 560px;
+    height: min(86dvh, 720px);
+    max-height: 86dvh;
+    border-radius: 24px;
   }
 
   .dialogMain {
@@ -499,4 +499,54 @@
     overflow-wrap: anywhere;
     max-width: 100%;
   }
+}
+
+.groupTitle {
+  padding: 18px 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dsw-alias-label-tertiary);
+}
+.groupTitle:first-child { padding-top: 2px; }
+.navRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 2px;
+  border: none;
+  border-bottom: 1px solid rgba(27, 27, 31, 0.07);
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.navRowArrow { color: var(--dsw-alias-label-tertiary); font-size: 18px; line-height: 1; }
+
+.profileRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(27, 27, 31, 0.07);
+}
+.profileAvatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.profileName {
+  flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  border: none; background: none; padding: 0; font: inherit; font-size: 15px; font-weight: 600;
+  color: var(--dsw-alias-label-primary); text-align: left; cursor: pointer;
+}
+.profileHint { font-size: 12px; font-weight: 400; color: var(--dsw-alias-label-tertiary); }
+.profileInput {
+  flex: 1; height: 38px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; outline: none;
 }
