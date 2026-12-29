@@ -24,6 +24,10 @@ export const PRESETS: Omit<Channel, 'id' | 'keys' | 'model'>[] = [
   { name: '通义', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', format: 'openai-completions', models: 'qwen3-max\nqwen3-coder-plus', preset: 'qwen' },
   { name: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', format: 'openai-completions', models: 'deepseek-ai/DeepSeek-V4\nQwen/Qwen3-235B-A22B', preset: 'siliconflow' },
   { name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', format: 'openai-completions', models: 'openai/gpt-5.5\nanthropic/claude-sonnet-4.5', preset: 'openrouter' },
+  { name: 'Grok', baseUrl: 'https://api.x.ai/v1', format: 'openai-responses', models: 'grok-4.7\ngrok-4.3', preset: 'grok' },
+  { name: '豆包（火山方舟）', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', format: 'openai-completions', models: 'doubao-seed-2-2-turbo-261215', preset: 'doubao' },
+  { name: '元宝 / 腾讯混元', baseUrl: 'https://api.hunyuan.cloud.tencent.com/v1', format: 'openai-completions', models: 'hunyuan-turbos-latest\nhunyuan-large', preset: 'hunyuan' },
+  { name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', format: 'openai-completions', models: 'gemini-3-pro\ngemini-3-flash', preset: 'gemini' },
   { name: '本地模型 WebLLM', baseUrl: '', format: 'webllm', models: 'Qwen3-4B-q4f16_1-MLC\nLlama-3.2-3B-Instruct-q4f16_1-MLC\nPhi-3.5-mini-instruct-q4f16_1-MLC', preset: 'webllm' },
 ]
 

@@ -302,11 +302,18 @@ const channelHeaders = (ch: Channel, key: string): Record<string, string> =>
 
 export const fetchChannelModels = async (ch: Channel): Promise<string[]> => {
   if (ch.format === 'webllm') {return ch.models.split('\n').map((s) => s.trim()).filter(Boolean)}
+  if (!ch.baseUrl.trim()) {throw new ApiError('protocol', '先填 Base URL')}
+  const key = nextKey(ch)
+  if (!key) {throw new ApiError('protocol', '先填 API Key')}
   const res = await request(`${cleanBaseUrl(ch.baseUrl)}/models`, {
-    method: 'GET', headers: channelHeaders(ch, nextKey(ch)),
+    method: 'GET', headers: channelHeaders(ch, key),
   })
-  const body = (await res.json().catch(() => null)) as { data?: Array<{ id?: string }> } | null
-  return (body?.data ?? []).map((m) => m.id ?? '').filter(Boolean)
+  const body = (await res.json().catch(() => null)) as
+    { data?: Array<{ id?: string; name?: string }>; models?: Array<{ id?: string; name?: string }> } | null
+  const list = [...(body?.data ?? []), ...(body?.models ?? [])]
+    .map((m) => m.id ?? m.name ?? '').filter(Boolean)
+  if (!list.length) {throw new ApiError('protocol', '接口没返回模型列表，可手动填模型名')}
+  return [...new Set(list)]
 }
 
 export const testChannel = async (ch: Channel): Promise<number> =>
