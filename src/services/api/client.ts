@@ -290,3 +290,107 @@ export async function* streamMessage(
   // 服务端没有提供错误内容时保持为空，不推测断流原因。
   throw new ApiError('interrupted', '')
 }
+
+/** ── 模型渠道（自写）：/models 拉取、三种格式流式、WebLLM 本地 ── */
+import type { Channel } from '../channels.js'
+import { nextKey } from '../channels.js'
+
+const channelHeaders = (ch: Channel, key: string): Record<string, string> =>
+  ch.format === 'anthropic-messages'
+    ? { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }
+    : { Authorization: `Bearer ${key}` }
+
+export const fetchChannelModels = async (ch: Channel): Promise<string[]> => {
+  if (ch.format === 'webllm') return ch.models.split('\n').map((s) => s.trim()).filter(Boolean)
+  const res = await request(`${cleanBaseUrl(ch.baseUrl)}/models`, {
+    method: 'GET', headers: channelHeaders(ch, nextKey(ch)),
+  })
+  const body = (await res.json().catch(() => null)) as { data?: Array<{ id?: string }> } | null
+  return (body?.data ?? []).map((m) => m.id ?? '').filter(Boolean)
+}
+
+export const testChannel = async (ch: Channel): Promise<number> =>
+  (await fetchChannelModels(ch)).length
+
+const textEvents = (model: string) => {
+  let started = false
+  return {
+    *push(text: string): Generator<MessageStreamEvent> {
+      if (!text) return
+      if (!started) {
+        started = true
+        yield { type: 'message_start', message: { id: 'channel', model } }
+        yield { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } } as MessageStreamEvent
+      }
+      yield { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } as MessageStreamEvent
+    },
+    *done(): Generator<MessageStreamEvent> {
+      if (!started) {
+        yield { type: 'message_start', message: { id: 'channel', model } }
+        yield { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } } as MessageStreamEvent
+      }
+      yield { type: 'content_block_stop', index: 0 } as MessageStreamEvent
+      yield { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null } }
+      yield { type: 'message_stop' } as MessageStreamEvent
+    },
+  }
+}
+
+export async function* streamChannel(
+  ch: Channel, messages: OpenAIMessage[], signal: AbortSignal,
+  onProgress?: (text: string) => void
+): AsyncGenerator<MessageStreamEvent> {
+  const model = ch.model.trim()
+  const ev = textEvents(model)
+  if (ch.format === 'webllm') {
+    // 本地小模型：首次使用从 CDN 加载 WebLLM 并下载模型权重（浏览器缓存）
+    onProgress?.('正在加载本地模型（首次需下载，请用 Wi-Fi）…')
+    const webllm = await import(/* @vite-ignore */ 'https://esm.run/@mlc-ai/web-llm' as string)
+    const engine = await webllm.CreateMLCEngine(model, {
+      initProgressCallback: (p: { text: string }) => onProgress?.(p.text),
+    })
+    const stream = await engine.chat.completions.create({ messages, stream: true })
+    for await (const chunk of stream) {
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError')
+      yield* ev.push(chunk.choices?.[0]?.delta?.content ?? '')
+    }
+    yield* ev.done()
+    return
+  }
+  const key = nextKey(ch)
+  const base = cleanBaseUrl(ch.baseUrl)
+  const isAnthropic = ch.format === 'anthropic-messages'
+  const isResponses = ch.format === 'openai-responses'
+  const url = isAnthropic ? `${base}/messages` : isResponses ? `${base}/responses` : `${base}/chat/completions`
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n')
+  const rest = messages.filter((m) => m.role !== 'system')
+  const body = isAnthropic
+    ? { model, max_tokens: 8192, system, messages: rest, stream: true }
+    : isResponses
+      ? { model, input: messages, stream: true }
+      : { model, messages, stream: true }
+  const response = await request(url, {
+    method: 'POST',
+    headers: { ...channelHeaders(ch, key), 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    body: JSON.stringify(body), signal,
+  })
+  if (!response.body) throw new ApiError('protocol', '')
+  for await (const { data } of readServerSentEvents(response.body, signal)) {
+    if (data === '[DONE]') break
+    let payload: Record<string, unknown>
+    try { payload = JSON.parse(data) as Record<string, unknown> } catch { continue }
+    if (isErrorBody(payload)) throw new ApiError('stream', payload.error.message)
+    let text = ''
+    if (isAnthropic) {
+      const delta = payload.delta as { type?: string; text?: string } | undefined
+      if (payload.type === 'content_block_delta' && delta?.type === 'text_delta') text = delta.text ?? ''
+    } else if (isResponses) {
+      if (payload.type === 'response.output_text.delta') text = String(payload.delta ?? '')
+    } else {
+      const choices = payload.choices as Array<{ delta?: { content?: string } }> | undefined
+      text = choices?.[0]?.delta?.content ?? ''
+    }
+    yield* ev.push(text)
+  }
+  yield* ev.done()
+}

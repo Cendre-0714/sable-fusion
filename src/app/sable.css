@@ -217,7 +217,7 @@ body[data-ds-dark-theme] [data-glass] {
     --dsw-alias-bg-base: #ffffff;
     --dsw-specific-bubble: #eef2fe;
     --dsw-specific-input-major: rgba(255, 255, 255, 0.72);
-    --dsw-specific-sidebar-fill: rgba(247, 248, 250, 0.78);
+    --dsw-specific-sidebar-fill: rgba(246, 248, 252, 0.88);
     --dsw-alias-button-ghost-active-fill: rgba(77, 107, 254, 0.12);
     --dsw-alias-button-ghost-active-border: rgba(77, 107, 254, 0.28);
     --dsw-alias-button-ghost-active-hover: rgba(77, 107, 254, 0.18);

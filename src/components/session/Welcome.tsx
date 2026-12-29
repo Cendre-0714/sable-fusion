@@ -5,7 +5,8 @@ import { MobileHeader } from './MobileHeader.js'
 import styles from './Welcome.module.css'
 import { sableIcon } from '../../assets/sable-icon.js'
 
-/** 新对话：问候语 + 输入框。桌面端居中；移动端输入框吸底 */
+
+/** 新对话：龙 logo + 问候语居中 + 输入框；移动端输入吸底 */
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()

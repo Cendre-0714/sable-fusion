@@ -78,5 +78,5 @@
 }
 @media not all and (min-width: 768px) {
   .logo { width: 96px; height: 96px; margin: auto auto 14px; }
-  .greeting { margin: 0 0 auto; font-size: 19px; line-height: 27px; font-weight: 500; }
+  .greeting { margin: 0 auto auto; }
 }

@@ -21,10 +21,6 @@ import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
   isChineseBrowser,
-  setServiceType,
-  setCustomBaseUrl,
-  setCustomApiKey,
-  setCustomModel,
   setLocale,
   setLocation,
   setThemePreference,
@@ -32,13 +28,13 @@ import {
   useSettings,
   type ThemePreference,
 } from '../../services/settings.js'
-import { testCustomConnection, ApiError } from '../../services/api/client.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
 import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
+import { ChannelSettings } from './ChannelSettings.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
@@ -115,7 +111,7 @@ const SettingsContent = ({
           ) : (
             <>
               <ApiKeyField editor={apiKeyEditor} />
-              <ServiceSettings />
+              <ChannelSettings />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -140,90 +136,6 @@ const SettingsContent = ({
       </Modal>
       {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
-    </>
-  )
-}
-
-const ServiceSettings = () => {
-  const t = useTranslate()
-  const { serviceType, customBaseUrl, customApiKey, customModel } = useSettings()
-  const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
-  return (
-    <>
-      <SettingCell
-        label={t('serviceType')}
-        status={null}
-        action={
-          <Select
-            ariaLabel={t('serviceType')}
-            value={serviceType}
-            options={[
-              { value: 'deepseek', label: t('serviceDeepSeek') },
-              { value: 'custom', label: t('serviceCustom') },
-            ]}
-            onChange={(v) => setServiceType(v as 'deepseek' | 'custom')}
-          />
-        }
-      />
-      {serviceType === 'custom' ? (
-        <>
-          <SettingCell
-            label={t('customBaseUrl')}
-            status={null}
-            action={
-              <input
-                value={customBaseUrl}
-                placeholder="https://api.example.com/v1"
-                onChange={(e) => setCustomBaseUrl(e.target.value)}
-              />
-            }
-          />
-          <SettingCell
-            label={t('customApiKey')}
-            status={null}
-            action={
-              <input
-                type="password"
-                value={customApiKey}
-                onChange={(e) => setCustomApiKey(e.target.value)}
-              />
-            }
-          />
-          <SettingCell
-            label={t('customModel')}
-            status={null}
-            action={<input value={customModel} onChange={(e) => setCustomModel(e.target.value)} />}
-          />
-          <SettingCell
-            label={t('testConnection')}
-            status={null}
-            description={status || undefined}
-            action={
-              <Button
-                size="m"
-                disabled={busy || !customBaseUrl.trim() || !customApiKey.trim()}
-                onClick={() => {
-                  setBusy(true)
-                  setStatus('')
-                  void testCustomConnection(customBaseUrl, customApiKey)
-                    .then(({ count }) => setStatus(t('connectionSuccess', { count: count ?? '?' })))
-                    .catch((e: unknown) =>
-                      setStatus(
-                        e instanceof ApiError
-                          ? `${e.status ?? ''} ${e.kind === 'network' ? t('connectionNetworkError') : e.message}`
-                          : String(e)
-                      )
-                    )
-                    .finally(() => setBusy(false))
-                }}
-              >
-                {busy ? t('testingConnection') : t('testConnection')}
-              </Button>
-            }
-          />
-        </>
-      ) : null}
     </>
   )
 }

@@ -1,0 +1,83 @@
+import { create } from 'zustand'
+
+/** 模型渠道（自写，参考 dsh Go 的渠道设计思路）：模型不限制，任意填。 */
+export type ChannelFormat = 'openai-completions' | 'openai-responses' | 'anthropic-messages' | 'webllm'
+export type Channel = {
+  id: string
+  name: string
+  baseUrl: string
+  format: ChannelFormat
+  /** 多 Key，一行一个，轮换使用 */
+  keys: string
+  /** 模型列表，一行一个，任意填 */
+  models: string
+  model: string
+  preset?: string
+}
+
+export const PRESETS: Omit<Channel, 'id' | 'keys' | 'model'>[] = [
+  { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/anthropic/v1', format: 'anthropic-messages', models: 'deepseek-flash\ndeepseek-v4-pro', preset: 'deepseek' },
+  { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', format: 'openai-responses', models: 'gpt-5.5\ngpt-5.5-mini', preset: 'openai' },
+  { name: 'Claude', baseUrl: 'https://api.anthropic.com/v1', format: 'anthropic-messages', models: 'claude-sonnet-4-5\nclaude-opus-4-5', preset: 'claude' },
+  { name: 'Kimi', baseUrl: 'https://api.moonshot.cn/v1', format: 'openai-completions', models: 'kimi-k2.5\nmoonshot-v1-128k', preset: 'kimi' },
+  { name: 'GLM', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', format: 'openai-completions', models: 'glm-5\nglm-4.7', preset: 'glm' },
+  { name: '通义', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', format: 'openai-completions', models: 'qwen3-max\nqwen3-coder-plus', preset: 'qwen' },
+  { name: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', format: 'openai-completions', models: 'deepseek-ai/DeepSeek-V4\nQwen/Qwen3-235B-A22B', preset: 'siliconflow' },
+  { name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', format: 'openai-completions', models: 'openai/gpt-5.5\nanthropic/claude-sonnet-4.5', preset: 'openrouter' },
+  { name: '本地模型 WebLLM', baseUrl: '', format: 'webllm', models: 'Qwen3-4B-q4f16_1-MLC\nLlama-3.2-3B-Instruct-q4f16_1-MLC\nPhi-3.5-mini-instruct-q4f16_1-MLC', preset: 'webllm' },
+]
+
+const KEY = 'sable:channels'
+const read = () => { try { return localStorage.getItem(KEY) } catch { return null } }
+const write = (v: string) => { try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
+const uid = () => Math.random().toString(36).slice(2, 10)
+export const makeChannel = (p?: Partial<Channel>): Channel => ({
+  id: uid(), name: '自定义渠道', baseUrl: 'https://api.example.com/v1',
+  format: 'openai-completions', keys: '', models: '', model: '', ...p,
+})
+
+type State = { channels: Channel[]; activeId: string }
+const initial = (): State => {
+  try {
+    const saved = JSON.parse(read() ?? 'null') as State | null
+    if (saved?.channels?.length) return saved
+  } catch { /* ignore */ }
+  const deepseek = makeChannel({ ...PRESETS[0], model: 'deepseek-flash' })
+  return { channels: [deepseek], activeId: deepseek.id }
+}
+
+export const useChannels = create<State>(() => initial())
+const save = (s: State) => { useChannels.setState(s); write(JSON.stringify(s)) }
+
+export const activeChannel = (): Channel =>
+  useChannels.getState().channels.find((c) => c.id === useChannels.getState().activeId) ??
+  useChannels.getState().channels[0]
+
+export const addChannel = (preset?: (typeof PRESETS)[number]) => {
+  const ch = makeChannel(preset ? { ...preset, model: preset.models.split('\n')[0] } : {})
+  const s = useChannels.getState()
+  save({ channels: [...s.channels, ch], activeId: ch.id })
+}
+export const updateChannel = (id: string, patch: Partial<Channel>) => {
+  const s = useChannels.getState()
+  save({ ...s, channels: s.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
+}
+export const removeChannel = (id: string) => {
+  const s = useChannels.getState()
+  const channels = s.channels.filter((c) => c.id !== id)
+  if (!channels.length) return
+  save({ channels, activeId: s.activeId === id ? channels[0].id : s.activeId })
+}
+export const setActiveChannel = (id: string) => save({ ...useChannels.getState(), activeId: id })
+
+/** 多 Key 轮换：每次取下一个 */
+const rotation = new Map<string, number>()
+export const nextKey = (ch: Channel): string => {
+  const keys = ch.keys.split('\n').map((k) => k.trim()).filter(Boolean)
+  if (!keys.length) return ''
+  const i = rotation.get(ch.id) ?? 0
+  rotation.set(ch.id, i + 1)
+  return keys[i % keys.length]
+}
+export const modelList = (ch: Channel): string[] =>
+  [...new Set(ch.models.split('\n').map((m) => m.trim()).filter(Boolean))]

@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
-import { ApiError, streamMessage, streamOpenAIMessage } from '../api/client.js'
+import { ApiError, streamChannel, streamMessage } from '../api/client.js'
+import { activeChannel } from '../channels.js'
 import type { ChatModel, CreateMessageRequest } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
@@ -1098,7 +1099,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const custom = useSettings.getState().serviceType === 'custom'
+        const channel = activeChannel()
+        const custom = !(channel.preset === 'deepseek' && channel.model.trim() === MODEL)
         const prepared = custom
           ? request
           : await prepareFiles(sessionId, request, controller.signal)
@@ -1119,10 +1121,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         )
         const settings = useSettings.getState()
         const events = custom
-          ? streamOpenAIMessage(
-              settings.customBaseUrl,
-              settings.customApiKey,
-              settings.customModel,
+          ? streamChannel(
+              channel.keys.trim() || channel.format === 'webllm' ? channel : { ...channel, keys: settings.apiKey ?? '' },
               [
                 {
                   role: 'system',
