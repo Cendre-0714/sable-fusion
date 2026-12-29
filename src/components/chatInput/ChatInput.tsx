@@ -24,7 +24,9 @@ import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { IconButton } from '../base/IconButton.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
-import { DragMask, useFileDrop } from './DragMask.js'
+import { DragMask } from './DragMask.js'
+import { useDropzone } from 'react-dropzone'
+import NumberFlow from '@number-flow/react'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
@@ -54,7 +56,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
   const customService = useSettings((state) => state.serviceType === 'custom')
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
 
@@ -105,7 +106,16 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     },
     [sessionId]
   )
-  const dragging = useFileDrop(acceptFiles)
+  // React Dropzone：拖文件到输入框或点附件按钮选文件，类型限制沿用 ACCEPT
+  const dropzone = useDropzone({
+    onDrop: acceptFiles,
+    onDropRejected: () => showToast({ key: 'uploadUnsupportedFormat', type: 'error' }),
+    accept: { '*/*': ACCEPT.split(',').map((ext) => ext.trim()) },
+    noClick: true,
+    noKeyboard: true,
+    disabled: customService || importingHistory,
+  })
+  const dragging = dropzone.isDragActive
 
   /** 转写结果插入到光标处，并把光标移到插入内容之后 */
   const voice = useVoiceInput((transcript) => {
@@ -160,6 +170,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   return (
     <div
+      {...dropzone.getRootProps()}
       className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)} data-glass="lg"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -237,6 +248,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           </Tooltip>
         </div>
         <div className={styles.right}>
+          {text.length > 0 ? (
+            <span className={styles.charCount} aria-label={`${text.length}`}>
+              <NumberFlow value={text.length} />
+            </span>
+          ) : null}
           <VoiceButton
             status={voice.status}
             disabled={customService || !voice.available}
@@ -256,19 +272,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             icon={<IconPaperclipOutline16 />}
             tooltip={customService ? t('customFeatureUnavailable') : t('uploadFile')}
             disabled={customService || importingHistory}
-            onClick={() => ensureApiKey() && fileInputRef.current?.click()}
+            onClick={() => ensureApiKey() && dropzone.open()}
           />
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            hidden
-            accept={ACCEPT}
-            onChange={(event) => {
-              acceptFiles(Array.from(event.target.files ?? []))
-              event.target.value = ''
-            }}
-          />
+          <input {...dropzone.getInputProps()} />
           {streaming && sessionId ? (
             <button
               type="button"

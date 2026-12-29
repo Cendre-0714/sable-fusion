@@ -337,3 +337,5 @@
   .toggle { height: 32px; border-radius: 16px; }
   .toggle.selected { background-color: rgba(77, 107, 254, 0.12); color: #4d6bfe; border-color: rgba(77, 107, 254, 0.28); }
 }
+
+.charCount { color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; padding-right: 2px; }
