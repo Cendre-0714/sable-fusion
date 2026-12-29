@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TranslationMessage } from '../../i18n/index.js'
 import { transcribe } from '../../services/api/speech.js'
 import { startRecording, type Recording } from '../../services/speech/recorder.js'
+import {
+  hasNativeVoice,
+  nativeStartListening,
+  nativeStopListening,
+  setNativeVoiceHandlers,
+} from '../../services/speech/nativeVoice.js'
 import { useSettings } from '../../services/settings.js'
 import { showToast } from '../base/toastState.js'
 
@@ -11,7 +17,7 @@ export type VoiceInputStatus = 'idle' | 'recording' | 'transcribing'
  * 录音依赖 getUserMedia，只在安全上下文可用（HTTPS、localhost、file://）。
  * 普通 HTTP 页面上直接禁用入口，避免点击后必然失败。
  */
-const AVAILABLE = typeof window === 'undefined' || window.isSecureContext
+const AVAILABLE = typeof window === 'undefined' || window.isSecureContext || hasNativeVoice()
 
 const describeRecordingError = (error: unknown): TranslationMessage => {
   if (error instanceof DOMException) {
@@ -101,6 +107,11 @@ export const useVoiceInput = (onText: (text: string) => void) => {
       return
     }
     if (status === 'recording') {
+      if (hasNativeVoice()) {
+        nativeStopListening()
+        setStatus('transcribing')
+        return
+      }
       await finish()
       return
     }
@@ -110,6 +121,29 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     }
     const operation = ++operationRef.current
     setStatus('recording')
+    // 安卓原生听写：系统 SpeechRecognizer，不依赖 API Key；权限由原生侧申请
+    if (hasNativeVoice()) {
+      setNativeVoiceHandlers({
+        onResult: (text) => {
+          if (operationRef.current !== operation) { return }
+          setStatus('idle')
+          if (text.trim()) { onTextRef.current(text.trim()) }
+          else { showToast({ key: 'voiceInputEmpty' }) }
+        },
+        onState: (state) => {
+          if (operationRef.current !== operation) { return }
+          if (state === 'transcribing') { setStatus('transcribing') }
+          if (state === 'idle') { setStatus('idle') }
+        },
+        onError: (msg) => {
+          if (operationRef.current !== operation) { return }
+          setStatus('idle')
+          showToast(msg)
+        },
+      })
+      nativeStartListening(useSettings.getState().locale)
+      return
+    }
     try {
       const recording = await startRecording(() => {
         if (operationRef.current === operation) {

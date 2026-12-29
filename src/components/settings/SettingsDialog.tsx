@@ -102,10 +102,13 @@ const SettingsContent = ({
           ))}
         </div>
         <div role="tabpanel" className={styles.content}>
-          {section === 'general' ? (
+          {section === 'login' ? (
+            <LoginSection onBack={() => setSection('general')} />
+          ) : section === 'general' ? (
             <>
               <GroupTitle zh="账户" en="Account" />
               <ProfileRow />
+              <NavRow zh="登录 / 注册（邮箱 · 全球手机号）" en="Sign in (email · global phone)" onClick={() => setSection('login')} />
               <NavRow zh="账号管理（本地资料）" en="Account management (local profile)" onClick={() => setSection('data')} />
               <NavRow zh="模型渠道与 API Key" en="Model channels & API key" onClick={() => setSection('data')} />
               <GroupTitle zh="应用" en="App" />
@@ -188,6 +191,92 @@ const ProfileRow = () => {
         </button>
       )}
       <span className={styles.navRowArrow} aria-hidden="true">›</span>
+    </div>
+  )
+}
+
+
+/** 登录页：邮箱 + 全球手机号（区号可选），本地账号存本机；不接微信、不抄第三方账号体系。
+ *  当前为本地资料登录（无服务器验证），填好即记在本机，昵称同步到个人区。 */
+const COUNTRY_CODES: [string, string][] = [
+  ['+86', '中国大陆'], ['+852', '中国香港'], ['+853', '中国澳门'], ['+886', '中国台湾'],
+  ['+1', '美国/加拿大'], ['+44', '英国'], ['+81', '日本'], ['+82', '韩国'],
+  ['+65', '新加坡'], ['+61', '澳大利亚'], ['+49', '德国'], ['+33', '法国'],
+  ['+91', '印度'], ['+7', '俄罗斯'], ['+55', '巴西'], ['+34', '西班牙'],
+  ['+39', '意大利'], ['+31', '荷兰'], ['+46', '瑞典'], ['+41', '瑞士'],
+  ['+60', '马来西亚'], ['+66', '泰国'], ['+84', '越南'], ['+63', '菲律宾'],
+  ['+62', '印度尼西亚'], ['+971', '阿联酋'], ['+966', '沙特阿拉伯'], ['+90', '土耳其'],
+  ['+52', '墨西哥'], ['+27', '南非'], ['+64', '新西兰'], ['+353', '爱尔兰'],
+]
+const LoginSection = ({ onBack }: { onBack: () => void }) => {
+  const locale = useSettings((state) => state.locale)
+  const zh = locale === 'zh-CN'
+  const [tab, setTab] = useState<'email' | 'phone'>('email')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('+86')
+  const [phone, setPhone] = useState('')
+  const [saved, setSaved] = useState(() => {
+    try { return localStorage.getItem('xuanyao:account') || '' } catch { return '' }
+  })
+  const submit = () => {
+    const account = tab === 'email' ? email.trim() : `${code} ${phone.trim()}`
+    const valid = tab === 'email'
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account)
+      : phone.replace(/\D/g, '').length >= 6
+    if (!valid) {
+      showToast(zh ? '格式不对，再检查一下' : 'Invalid format')
+      return
+    }
+    try {
+      localStorage.setItem('xuanyao:account', account)
+      localStorage.setItem('xuanyao:nickname', tab === 'email' ? account.split('@')[0] : account)
+    } catch { /* 本地存储不可用 */ }
+    setSaved(account)
+    showToast(zh ? '已登录（本地账号）' : 'Signed in (local account)')
+  }
+  return (
+    <div>
+      <button type="button" className={styles.navRow} onClick={onBack}>
+        <span className={styles.navRowLabel}>‹ {zh ? '返回设置' : 'Back'}</span>
+      </button>
+      <GroupTitle zh="登录玄曜" en="Sign in to Xuanyao" />
+      {saved ? (
+        <div className={styles.navRow}>
+          <span className={styles.navRowLabel}>{zh ? '当前账号' : 'Account'}：{saved}</span>
+        </div>
+      ) : null}
+      <div className={styles.loginTabs}>
+        <button type="button" className={tab === 'email' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('email')}>
+          {zh ? '邮箱登录' : 'Email'}
+        </button>
+        <button type="button" className={tab === 'phone' ? styles.loginTabActive : styles.loginTab} onClick={() => setTab('phone')}>
+          {zh ? '手机号登录' : 'Phone'}
+        </button>
+      </div>
+      {tab === 'email' ? (
+        <input className={styles.loginInput} type="email" inputMode="email" autoComplete="email"
+          placeholder={zh ? '邮箱地址' : 'Email address'} value={email}
+          onChange={(e) => setEmail(e.target.value)} />
+      ) : (
+        <div className={styles.loginPhoneRow}>
+          <select className={styles.loginCode} value={code} onChange={(e) => setCode(e.target.value)} aria-label="country code">
+            {COUNTRY_CODES.map(([c, name]) => (
+              <option key={c} value={c}>{name} {c}</option>
+            ))}
+          </select>
+          <input className={styles.loginInput} type="tel" inputMode="tel" autoComplete="tel"
+            placeholder={zh ? '手机号' : 'Phone number'} value={phone}
+            onChange={(e) => setPhone(e.target.value)} />
+        </div>
+      )}
+      <button type="button" className={styles.loginSubmit} onClick={submit}>
+        {zh ? '登录 / 注册' : 'Sign in / Register'}
+      </button>
+      <p className={styles.loginHint}>
+        {zh
+          ? '邮箱和全球手机号都能登录。当前是本地账号，资料只存在这台设备上，不上传服务器。'
+          : 'Email or global phone. Local account only, stored on this device.'}
+      </p>
     </div>
   )
 }

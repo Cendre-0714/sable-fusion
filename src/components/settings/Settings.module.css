@@ -550,3 +550,27 @@
   border: 1px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; outline: none;
 }
+
+.loginTabs { display: flex; gap: 8px; padding: 10px 0 14px; }
+.loginTab, .loginTabActive {
+  flex: 1; height: 40px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer;
+  border: 1px solid rgba(27, 27, 31, 0.1); background: #fff; color: var(--dsw-alias-label-primary);
+}
+.loginTabActive { background: #eef2fe; border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.loginInput {
+  box-sizing: border-box; width: 100%; height: 48px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid rgba(27, 27, 31, 0.12); background: #fff;
+  color: var(--dsw-alias-label-primary); font: inherit; font-size: 15px; outline: none;
+}
+.loginPhoneRow { display: flex; gap: 8px; }
+.loginPhoneRow .loginInput { flex: 1; }
+.loginCode {
+  height: 48px; max-width: 148px; padding: 0 8px; border-radius: 12px;
+  border: 1px solid rgba(27, 27, 31, 0.12); background: #fff; font: inherit; font-size: 13px;
+}
+.loginSubmit {
+  width: 100%; height: 48px; margin-top: 14px; border: none; border-radius: 12px;
+  background: var(--dsw-alias-brand-primary); color: #fff; font: inherit; font-size: 15px;
+  font-weight: 600; cursor: pointer;
+}
+.loginHint { padding: 12px 2px 0; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-tertiary); }

@@ -4,6 +4,7 @@ import { ApiError } from '../api/client.js'
 import { classifyApiError } from '../api/errors.js'
 import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js'
 import { useSettings } from '../settings.js'
+import { hasNativeVoice, nativeSpeak, nativeStopSpeaking, setNativeVoiceHandlers } from './nativeVoice.js'
 
 /**
  * 朗读：同一时间只读一条回复。
@@ -36,6 +37,10 @@ const finish = (controller: AbortController) => {
 
 /** 停止当前朗读（发送、停止生成、切换会话等场景调用） */
 export const stopReadAloud = () => {
+  if (hasNativeVoice()) {
+    nativeStopSpeaking()
+    useReadAloud.setState({ messageId: null, status: 'idle' })
+  }
   if (current) {
     const { controller } = current
     controller.abort()
@@ -85,6 +90,24 @@ export const toggleReadAloud = (
   const reading = useReadAloud.getState().messageId
   stopReadAloud()
   if (reading === messageId) {
+    return
+  }
+  // 安卓原生 TTS：不依赖 API Key，音色 stella/tide 可选
+  if (hasNativeVoice()) {
+    const { ttsVoice } = useSettings.getState()
+    useReadAloud.setState({ messageId, status: 'playing' })
+    setNativeVoiceHandlers({
+      onState: (state) => {
+        if (state === 'idle' && useReadAloud.getState().messageId === messageId) {
+          useReadAloud.setState({ messageId: null, status: 'idle' })
+        }
+      },
+      onError: (msg) => {
+        useReadAloud.setState({ messageId: null, status: 'idle' })
+        onError(new Error(msg))
+      },
+    })
+    nativeSpeak(text, ttsVoice)
     return
   }
   const controller = new AbortController()
