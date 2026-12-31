@@ -27,6 +27,12 @@ for aar in deps/litertlm-android-0.21.0.aar deps/litert-ynnpack-2.5.0.aar deps/l
 done
 CP="$AJAR:$WORK/aar/litertlm-android-0.21.0/classes.jar:$WORK/aar/litert-ynnpack-2.5.0/classes.jar:deps/kotlin-stdlib-2.4.0.jar:deps/kotlinx-coroutines-core-jvm-1.11.0.jar:deps/gson-2.14.0.jar"
 
+# 图标不进仓（.gitignore 忽略 mipmap png），缺失时从 xuanyao-icon.ts 生成
+if [ ! -f app/src/main/res/mipmap-xxxhdpi/ic_launcher.png ]; then
+  python3 -c "import PIL" 2>/dev/null || python3 -m pip install -q pillow
+  python3 make-icons.py
+fi
+
 "$BT/aapt2" compile --dir app/src/main/res -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
