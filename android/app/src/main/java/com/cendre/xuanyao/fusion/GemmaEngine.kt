@@ -19,7 +19,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 玄曜内置模型：Google Gemma 3 1B（int4，.litertlm 约 557MB）
+ * 玄曜内置模型：Google Gemma 4 E2B（int4，.litertlm 约 2.48GB）
  * 权重真在 APK assets/model/ 里，首次解压到应用目录，LiteRT-LM 离线推理。
  * 不下载、不填 Key。Gemma 许可见 README（Gemma Terms of Use）。
  */
@@ -31,7 +31,7 @@ interface GemmaCallback {
 }
 
 object GemmaEngine {
-    const val MODEL_FILE = "gemma3-1b-it-int4.litertlm"
+    const val MODEL_FILE = "gemma-4-E2B-it.litertlm"
     const val MODEL_BYTES = 584417280L
     const val MODEL_SHA256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
 
@@ -141,7 +141,7 @@ object GemmaEngine {
     private fun ensureEngine(ctx: Context, onStatus: (String) -> Unit): Engine {
         engine?.let { return it }
         val model = ensureModel(ctx, onStatus)
-        onStatus("玄曜内置 Gemma 3 1B 加载中（包内权重，离线）…")
+        onStatus("玄曜内置 Gemma 4 E2B 加载中（包内权重，离线）…")
         Engine.setNativeMinLogSeverity(LogSeverity.ERROR)
         val cfg = EngineConfig(
             modelPath = model.absolutePath,
@@ -154,7 +154,7 @@ object GemmaEngine {
         return e
     }
 
-    /** assets/model/gemma3-1b-it-int4.litertlm 解压到应用目录；大小对得上直接用。 */
+    /** assets/model/gemma-4-E2B-it.litertlm 解压到应用目录；大小对得上直接用。 */
     private fun ensureModel(ctx: Context, onStatus: (String) -> Unit): File {
         val dir = File(ctx.filesDir, "model")
         if (!dir.exists()) dir.mkdirs()
@@ -164,7 +164,7 @@ object GemmaEngine {
         }
         val out = File(dir, MODEL_FILE)
         if (out.exists() && out.length() == MODEL_BYTES) return out
-        onStatus("首次使用：解压包内 Gemma 3 1B 权重（约 557MB，离线，不下载）…")
+        onStatus("首次使用：解压包内 Gemma 4 E2B 权重（约 2.48GB，离线，不下载）…")
         val tmp = File(dir, "$MODEL_FILE.tmp")
         var written = 0L
         var lastPct = -10

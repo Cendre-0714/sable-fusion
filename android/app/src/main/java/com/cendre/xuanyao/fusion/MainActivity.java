@@ -10,7 +10,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.TextView;
 
-/** 玄曜安卓壳：WebView 装 sable-fusion 网页版，Gemma 3 1B 权重真内置在 APK，LiteRT-LM 离线生成。 */
+/** 玄曜安卓壳：WebView 装 sable-fusion 网页版，Gemma 4 E2B 权重真内置在 APK，LiteRT-LM 离线生成。 */
 public class MainActivity extends Activity {
     private WebView web;
     private NativeBridge bridge;

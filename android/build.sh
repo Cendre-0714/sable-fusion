@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 玄曜 fusion APK 1.4：Gemma 3 1B 真内置（assets/model/*.litertlm 约557MB）
+# 玄曜 fusion APK 1.5：Gemma 4 E2B 真内置（assets/model/*.litertlm 约2.48GB）
 # 手动构建 aapt2 + kotlinc + javac + d8 + zipalign + apksigner。
 # 不用 Gradle：本机 Gradle daemon 无法与客户端通信（2026-12-31 实测），
 # 工程仍保留 Gradle 配置，Android Studio 里可正常打开编译。
 # 前置：deps/ 下有 litertlm AAR 与 kotlin/gson/coroutines jar（fetch-deps.sh 拉取），
-#       app/src/main/assets/model/gemma3-1b-it-int4.litertlm 权重就位（fetch-model.sh）。
+#       app/src/main/assets/model/gemma-4-E2B-it.litertlm 权重就位（fetch-model.sh）。
 set -euo pipefail
 cd "$(dirname "$0")"
 XA="$HOME/workspace/xuanyao-android"
@@ -39,7 +39,7 @@ fi
   -A app/src/main/assets \
   --no-compress-regex ".*\.litertlm$" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 6 --version-name 1.4.1 \
+  --version-code 7 --version-name 1.5 \
   "$WORK/res.zip"
 
 # Kotlin（GemmaEngine）+ Java（MainActivity/NativeBridge）
@@ -82,7 +82,7 @@ echo "launch gate OK: $LAUNCH in dex"
 python3 - "$OUT" <<'PYEOF'
 import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
-model = [i for i in z.infolist() if i.filename == "assets/model/gemma3-1b-it-int4.litertlm"]
+model = [i for i in z.infolist() if i.filename == "assets/model/gemma-4-E2B-it.litertlm"]
 libs = [i.filename for i in z.infolist() if i.filename.startswith("lib/arm64-v8a/")]
 print(f"model={[(i.filename, i.file_size) for i in model]} libs={libs}")
 assert model and model[0].file_size == 584417280, "FATAL: Gemma weights not in APK / size mismatch"
@@ -90,6 +90,6 @@ assert any("liblitertlm_jni.so" in x for x in libs), "FATAL: liblitertlm_jni mis
 assert any("libLiteRt.so" in x for x in libs), "FATAL: libLiteRt missing"
 # 旧 Qwen GGUF 不许残留
 assert not [i for i in z.infolist() if i.filename.endswith(".gguf") or ".part0" in i.filename], "FATAL: Qwen remnants"
-print("weights gate OK: Gemma 3 1B in APK")
+print("weights gate OK: Gemma 4 E2B in APK")
 PYEOF
 sha256sum "$OUT"
