@@ -90,11 +90,12 @@ object GemmaEngine {
                     }
                 }
             }
-            val prompt = lastUser ?: throw IllegalArgumentException("没有用户消息")
+            // 末尾是 assistant（续写）或无 user 时兜底，不再抛「没有用户消息」
+            val prompt = lastUser ?: "请继续回答。"
             val cfg = ConversationConfig(
-                systemInstruction = Contents.of(system ?: "你是玄曜，回答简洁有用。"),
+                systemInstruction = Contents.of("你是玄曜。用中文简洁回答。"),
                 initialMessages = history,
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7, seed = 0)
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.9, temperature = 0.5, seed = 0)
             )
             val conv = e.createConversation(cfg)
             conversation = conv

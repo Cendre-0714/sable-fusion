@@ -416,6 +416,22 @@ const stripThink = () => {
   }
 }
 
+
+/** 复读循环检测：尾部同一 4–24 字片段连续重复 >=4 次判定为循环。 */
+const isRepeating = (text: string): boolean => {
+  if (text.length < 32) return false
+  const tail = text.slice(-240)
+  for (let len = 4; len <= 24; len += 1) {
+    const unit = tail.slice(-len)
+    if (!unit.trim()) continue
+    let count = 0
+    let end = tail.length
+    while (end >= len && tail.slice(end - len, end) === unit) { count += 1; end -= len }
+    if (count >= 4) return true
+  }
+  return false
+}
+
 /** 安卓 App 原生内置：Google Gemma 3 1B（int4 .litertlm 约 557MB）权重真在
  * APK assets 里，首次解压到应用目录，LiteRT-LM 离线生成，不下载、不填 Key。 */
 type XuanyaoNativeBridge = {
@@ -431,11 +447,15 @@ async function* streamNativeBuiltin(
   bridge: XuanyaoNativeBridge, messages: OpenAIMessage[], signal: AbortSignal,
   onProgress?: (text: string) => void
 ): AsyncGenerator<string> {
-  const recent = messages.slice(-13)
-  const hasSys = recent.some((m) => m.role === 'system')
-  // 原生桥收 JSON 消息数组，GemmaEngine 用 LiteRT-LM Conversation 组织上下文
+  // 1B 小模型：系统提示极简化。长提示+日期/星期/Web/中文串会被整段复读（真机实证），
+  // 所以原生桥只给一句话，不透传上游 system 与 latestReminder。
+  const recent = messages.filter((m) => m.role !== 'system' && m.content.trim()).slice(-12)
+  // 末尾必须是 user：续写/重新生成时末尾是 assistant，桥会抛「没有用户消息」
+  if (!recent.length || recent[recent.length - 1].role !== 'user') {
+    recent.push({ role: 'user', content: '请继续回答。' })
+  }
   const prompt = JSON.stringify([
-    ...(hasSys ? [] : [{ role: 'system', content: '你是玄曜，回答简洁有用。' }]),
+    { role: 'system', content: '你是玄曜。用中文简洁回答。' },
     ...recent.map((m) => ({ role: m.role, content: m.content })),
   ])
   const id = `native-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -455,13 +475,19 @@ async function* streamNativeBuiltin(
   onProgress?.('玄曜内置 Gemma 3 1B（包内权重，离线生成）准备中…')
   bridge.generate(id, prompt)
   const filter = stripThink()
+  let emitted = ''
   try {
     while (!done || queue.length) {
       if (signal.aborted) { bridge.stop(); throw new DOMException('aborted', 'AbortError') }
       if (!queue.length) { await new Promise<void>((r) => { wake = r }) }
       while (queue.length) {
         const text = filter.push(queue.shift() as string)
-        if (text) { yield text }
+        if (text) {
+          emitted += text
+          // 复读检测：同一短语连刷 4 次以上就截断停生成，不让循环刷满屏
+          if (isRepeating(emitted)) { bridge.stop(); queue.length = 0; done = true; break }
+          yield text
+        }
       }
     }
     const tail = filter.flush()

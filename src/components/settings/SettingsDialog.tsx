@@ -119,7 +119,7 @@ const SettingsContent = ({
               <GroupTitle zh="语音" en="Voice" />
               <TtsVoiceSetting />
               <GroupTitle zh="关于" en="About" />
-              <NavRow zh="玄曜版本 1.4 · 内置 Gemma 3 1B" en="Xuanyao 1.4 · built-in Gemma 3 1B" />
+              <NavRow zh="玄曜版本 1.4.1 · 内置 Gemma 3 1B" en="Xuanyao 1.4.1 · built-in Gemma 3 1B" />
               <NavRow
                 zh="检查更新"
                 en="Check for updates"
