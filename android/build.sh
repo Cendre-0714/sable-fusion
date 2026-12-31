@@ -9,7 +9,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 XA="$HOME/workspace/xuanyao-android"
 if [ -d "$XA/tools/jdk17" ]; then export JAVA_HOME="$XA/tools/jdk17" PATH="$XA/tools/jdk17/bin:$PATH"; fi
-SDK="$XA/sdk"; BT="$SDK/build-tools/36.0.0"; AJAR="$SDK/platforms/android-35/android.jar"
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$XA/sdk}}"
+BT="${BUILD_TOOLS:-$SDK/build-tools/36.0.0}"
+[ -d "$BT" ] || BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+AJAR="$SDK/platforms/android-35/android.jar"
+KEYSTORE="${XUANYAO_KEYSTORE:-$XA/xuanyao-debug.keystore}"
 KOTLINC="${KOTLINC:-$HOME/workspace/tools/kotlinc/bin/kotlinc}"
 OUT="${1:-$HOME/workspace/your_files/xuanyao-fusion.apk}"
 WORK=build/manual
@@ -55,7 +59,7 @@ mkdir -p "$WORK/lib/arm64-v8a"
 cp "$WORK"/aar/*/jni/arm64-v8a/*.so "$WORK/lib/arm64-v8a/"
 (cd "$WORK" && zip -q -0 with-dex.apk lib/arm64-v8a/*.so)
 "$BT/zipalign" -f -p 4 "$WORK/with-dex.apk" "$WORK/aligned.apk"
-"$BT/apksigner" sign --ks "$XA/xuanyao-debug.keystore" --ks-pass pass:android --key-pass pass:android \
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT" "$WORK/aligned.apk"
 "$BT/apksigner" verify "$OUT"
 "$BT/aapt2" dump badging "$OUT" > "$WORK/badging.txt"; sed -n "1,4p" "$WORK/badging.txt"
