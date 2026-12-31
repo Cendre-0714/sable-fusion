@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.cendre.xuanyao.fusion'
+    compileSdk 35
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId "com.cendre.xuanyao.fusion"
+        minSdk 26
+        targetSdk 34
+        versionCode 5
+        versionName "1.4"
+        // LiteRT-LM 原生库只有 arm64-v8a / x86_64；APK 只打 arm64，控制体积
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    buildTypes {
+        debug {
+            // 沿用既有 debug keystore，用户装新版可直接覆盖旧版（同签名）
+            signingConfig signingConfigs.debug
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file(System.getenv('XUANYAO_KEYSTORE') ?: "${System.getProperty('user.home')}/workspace/xuanyao-android/xuanyao-debug.keystore")
+            storePassword 'android'
+            keyAlias 'xuanyao'
+            keyPassword 'android'
+        }
+    }
+
+    // Gemma 权重真内置：.litertlm 不压缩，原样进包，首次解压到应用目录
+    androidResources {
+        noCompress += ['litertlm']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    // Google LiteRT-LM：手机本地跑 Gemma 3 1B（.litertlm）
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.21.0'
+}

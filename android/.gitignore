@@ -1,0 +1,13 @@
+build/
+.gradle/
+local.properties
+deps/
+model/
+model-qwen-backup/
+app/src/main/assets/model/*.litertlm
+app/src/main/assets/model/*.part
+*.apk
+app/src/main/res/mipmap-*/ic_launcher*.png
+app/src/main/assets/static/
+app/src/main/assets/*.html
+app/src/main/assets/LICENSE

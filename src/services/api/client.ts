@@ -416,8 +416,8 @@ const stripThink = () => {
   }
 }
 
-/** 安卓 App 原生内置：Qwen3-4B Q4_K_M GGUF 权重真在 APK assets 里，
- * 首次解压到应用目录，llama.cpp 离线生成，不下载、不填 Key。 */
+/** 安卓 App 原生内置：Google Gemma 3 1B（int4 .litertlm 约 557MB）权重真在
+ * APK assets 里，首次解压到应用目录，LiteRT-LM 离线生成，不下载、不填 Key。 */
 type XuanyaoNativeBridge = {
   isAvailable: () => boolean
   generate: (id: string, prompt: string) => void
@@ -433,11 +433,11 @@ async function* streamNativeBuiltin(
 ): AsyncGenerator<string> {
   const recent = messages.slice(-13)
   const hasSys = recent.some((m) => m.role === 'system')
-  const prompt = [
+  // 原生桥收 JSON 消息数组，GemmaEngine 用 LiteRT-LM Conversation 组织上下文
+  const prompt = JSON.stringify([
     ...(hasSys ? [] : [{ role: 'system', content: '你是玄曜，回答简洁有用。' }]),
-    ...recent,
-  ].map((m) => `<|im_start|>${m.role}\n${m.content}${m.role === 'system' ? '\n/no_think' : ''}<|im_end|>`).join('\n')
-    + '\n<|im_start|>assistant\n'
+    ...recent.map((m) => ({ role: m.role, content: m.content })),
+  ])
   const id = `native-${Date.now()}-${Math.random().toString(36).slice(2)}`
   const queue: string[] = []
   let wake: (() => void) | null = null
@@ -452,7 +452,7 @@ async function* streamNativeBuiltin(
   g.__xuanyaoNativeDone = (rid: string) => { if (rid === id) { done = true; wake?.(); wake = null } }
   g.__xuanyaoNativeError = (rid: string, text: string) => { if (rid === id) { failure = text; done = true; wake?.(); wake = null } }
   g.__xuanyaoNativeStatus = (rid: string, text: string) => { if (rid === id) { onProgress?.(text) } }
-  onProgress?.('玄曜内置 Qwen3-4B（包内权重，离线生成）准备中…')
+  onProgress?.('玄曜内置 Gemma 3 1B（包内权重，离线生成）准备中…')
   bridge.generate(id, prompt)
   const filter = stripThink()
   try {
