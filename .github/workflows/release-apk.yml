@@ -1,0 +1,45 @@
+name: Release APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" || true
+          ls "$ANDROID_SDK_ROOT/build-tools"
+      - name: Install kotlinc
+        run: |
+          curl -sL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.4.0/kotlin-compiler-2.4.0.zip
+          unzip -q /tmp/kotlin.zip -d /tmp
+          echo "KOTLINC=/tmp/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+      - name: Build frontend and sync assets
+        run: |
+          npm install --no-audit --no-fund
+          cd android && bash sync-frontend.sh
+      - name: Fetch deps and Gemma weights
+        working-directory: android
+        run: |
+          bash fetch-deps.sh
+          bash fetch-model.sh
+      - name: Generate signing keystore
+        run: |
+          keytool -genkeypair -keystore /tmp/xuanyao.keystore -storepass android -keypass android -alias xuanyao -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Xuanyao"
+          echo "XUANYAO_KEYSTORE=/tmp/xuanyao.keystore" >> "$GITHUB_ENV"
+      - name: Build APK
+        working-directory: android
+        run: bash build.sh "$GITHUB_WORKSPACE/xuanyao-fusion.apk"
+      - name: Publish Release v1.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.4 >/dev/null 2>&1 || gh release create v1.4 --title "玄曜 1.4 · 内置 Gemma 3 1B" --notes "权重真内置，装完离线聊，约584MiB。CI 构建签名与本地版不同，装过旧版需先卸载。未真机验。"
+          gh release upload v1.4 xuanyao-fusion.apk --clobber
