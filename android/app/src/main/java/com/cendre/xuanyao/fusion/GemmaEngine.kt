@@ -32,8 +32,8 @@ interface GemmaCallback {
 
 object GemmaEngine {
     const val MODEL_FILE = "gemma-4-E2B-it.litertlm"
-    const val MODEL_BYTES = 584417280L
-    const val MODEL_SHA256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
+    const val MODEL_BYTES = 2481831936L
+    const val MODEL_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
 
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
@@ -41,7 +41,7 @@ object GemmaEngine {
 
     @JvmStatic
     fun isAvailable(ctx: Context): Boolean = try {
-        ctx.assets.list("model")?.contains(MODEL_FILE) == true
+        ctx.assets.list("model")?.contains("$MODEL_FILE.part00") == true
     } catch (t: Throwable) {
         false
     }
@@ -168,26 +168,36 @@ object GemmaEngine {
         val tmp = File(dir, "$MODEL_FILE.tmp")
         var written = 0L
         var lastPct = -10
-        ctx.assets.open("model/$MODEL_FILE").use { input ->
-            FileOutputStream(tmp).use { fos ->
-                val buf = ByteArray(1024 * 1024)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    fos.write(buf, 0, n)
-                    written += n
-                    val pct = (written * 100 / MODEL_BYTES).toInt()
-                    if (pct - lastPct >= 10) {
-                        lastPct = pct
-                        onStatus("解压包内权重 $pct%…")
+        // 权重切 900MiB 分片存 assets（单文件超 APK zip 条目上限），按序合并并算哈希
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        FileOutputStream(tmp).use { fos ->
+            val buf = ByteArray(1024 * 1024)
+            for (part in 0..2) {
+                ctx.assets.open("model/$MODEL_FILE.part%02d".format(part)).use { input ->
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        fos.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        written += n
+                        val pct = (written * 100 / MODEL_BYTES).toInt()
+                        if (pct - lastPct >= 10) {
+                            lastPct = pct
+                            onStatus("解压包内权重 $pct%…")
+                        }
                     }
                 }
-                fos.fd.sync()
             }
+            fos.fd.sync()
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        if (hex != MODEL_SHA256) {
+            tmp.delete()
+            throw IllegalStateException("权重哈希校验失败")
         }
         if (tmp.length() != MODEL_BYTES) {
             tmp.delete()
-            throw IllegalStateException("权重解压不完整，请确认手机剩余空间足够（需再留约 600MB）")
+            throw IllegalStateException("权重解压不完整，请确认手机剩余空间足够（需再留约 2.5GB）")
         }
         if (out.exists()) out.delete()
         if (!tmp.renameTo(out)) throw IllegalStateException("权重文件落盘失败")

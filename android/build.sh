@@ -37,7 +37,7 @@ fi
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   -A app/src/main/assets \
-  --no-compress-regex ".*\.litertlm$" \
+  --no-compress-regex ".*\.litertlm\.part[0-9]+$" \
   --min-sdk-version 26 --target-sdk-version 34 \
   --version-code 7 --version-name 1.5 \
   "$WORK/res.zip"
@@ -82,14 +82,14 @@ echo "launch gate OK: $LAUNCH in dex"
 python3 - "$OUT" <<'PYEOF'
 import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
-model = [i for i in z.infolist() if i.filename == "assets/model/gemma-4-E2B-it.litertlm"]
+model = sorted([i for i in z.infolist() if i.filename.startswith("assets/model/gemma-4-E2B-it.litertlm.part")], key=lambda i: i.filename)
 libs = [i.filename for i in z.infolist() if i.filename.startswith("lib/arm64-v8a/")]
 print(f"model={[(i.filename, i.file_size) for i in model]} libs={libs}")
-assert model and model[0].file_size == 584417280, "FATAL: Gemma weights not in APK / size mismatch"
+assert len(model) == 3 and sum(i.file_size for i in model) == 2481831936 and all(i.file_size < 1024**3 for i in model), "FATAL: Gemma part weights not in APK / size mismatch"
 assert any("liblitertlm_jni.so" in x for x in libs), "FATAL: liblitertlm_jni missing"
 assert any("libLiteRt.so" in x for x in libs), "FATAL: libLiteRt missing"
 # 旧 Qwen GGUF 不许残留
-assert not [i for i in z.infolist() if i.filename.endswith(".gguf") or ".part0" in i.filename], "FATAL: Qwen remnants"
+assert not [i for i in z.infolist() if i.filename.endswith(".gguf")], "FATAL: Qwen remnants"
 print("weights gate OK: Gemma 4 E2B in APK")
 PYEOF
 sha256sum "$OUT"
