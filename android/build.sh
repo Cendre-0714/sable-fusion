@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 玄曜 fusion APK 1.5：Gemma 4 E2B 真内置（assets/model/*.litertlm 约2.48GB）
+# 玄曜 fusion APK 1.6：Gemma 4 E2B 首次下载（权重不进包，包约几十 MB）
 # 手动构建 aapt2 + kotlinc + javac + d8 + zipalign + apksigner。
 # 不用 Gradle：本机 Gradle daemon 无法与客户端通信（2026-12-31 实测），
 # 工程仍保留 Gradle 配置，Android Studio 里可正常打开编译。
 # 前置：deps/ 下有 litertlm AAR 与 kotlin/gson/coroutines jar（fetch-deps.sh 拉取），
-#       app/src/main/assets/model/gemma-4-E2B-it.litertlm 权重就位（fetch-model.sh）。
+#       权重不进包：首次打开从 HF 下载 2.48GB 校验后离线聊。
 set -euo pipefail
 cd "$(dirname "$0")"
 XA="$HOME/workspace/xuanyao-android"
@@ -37,9 +37,8 @@ fi
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   -A app/src/main/assets \
-  --no-compress-regex ".*\.litertlm\.part[0-9]+$" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 7 --version-name 1.5 \
+  --version-code 8 --version-name 1.6 \
   "$WORK/res.zip"
 
 # Kotlin（GemmaEngine）+ Java（MainActivity/NativeBridge）
@@ -78,18 +77,19 @@ if ! unzip -p "$OUT" classes.dex | strings | grep -F "$DEXCLASS" > /dev/null; th
   echo "FATAL: launchable $LAUNCH not in dex ($DEXCLASS)" >&2; exit 1
 fi
 echo "launch gate OK: $LAUNCH in dex"
-# 权重闸门：Gemma .litertlm 必须真在包内且字节数精确，LiteRT 原生库齐全（防假内置复发）
+# 权重闸门：1.6 权重不进包（首次下载），包内不许有模型分片/GGUF，LiteRT 原生库齐全
 python3 - "$OUT" <<'PYEOF'
-import sys, zipfile
+import os, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
-model = sorted([i for i in z.infolist() if i.filename.startswith("assets/model/gemma-4-E2B-it.litertlm.part")], key=lambda i: i.filename)
-libs = [i.filename for i in z.infolist() if i.filename.startswith("lib/arm64-v8a/")]
-print(f"model={[(i.filename, i.file_size) for i in model]} libs={libs}")
-assert len(model) == 3 and sum(i.file_size for i in model) == 2481831936 and all(i.file_size < 1024**3 for i in model), "FATAL: Gemma part weights not in APK / size mismatch"
+names = [i.filename for i in z.infolist()]
+libs = [n for n in names if n.startswith("lib/arm64-v8a/")]
+print(f"libs={libs}")
+assert not [n for n in names if n.endswith((".litertlm", ".gguf")) or ".litertlm.part" in n], "FATAL: model weights in APK (1.6 must be first-download)"
 assert any("liblitertlm_jni.so" in x for x in libs), "FATAL: liblitertlm_jni missing"
 assert any("libLiteRt.so" in x for x in libs), "FATAL: libLiteRt missing"
-# 旧 Qwen GGUF 不许残留
-assert not [i for i in z.infolist() if i.filename.endswith(".gguf")], "FATAL: Qwen remnants"
-print("weights gate OK: Gemma 4 E2B in APK")
+size = os.path.getsize(sys.argv[1])
+print(f"apk_size={size}")
+assert size < 200 * 1024 * 1024, "FATAL: APK too large for first-download build"
+print("weights gate OK: no weights in APK, first-download build")
 PYEOF
 sha256sum "$OUT"

@@ -23,8 +23,8 @@ import java.util.Locale;
 import java.util.concurrent.Executors;
 
 /**
- * 玄曜原生内置桥：Google Gemma 4 E2B（int4 .litertlm 约 2.48GB）权重真在
- * APK assets/model/ 里，首次解压到应用目录，LiteRT-LM 离线生成。不下载、不填 Key。
+ * 玄曜原生桥：Google Gemma 4 E2B（int4 .litertlm 约 2.48GB）权重不进包，
+ * 首次使用从 HF 下载校验后 LiteRT-LM 离线生成。不填 Key。
  */
 public class NativeBridge {
     private final Context ctx;

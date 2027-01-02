@@ -432,8 +432,8 @@ const isRepeating = (text: string): boolean => {
   return false
 }
 
-/** 安卓 App 原生内置：Google Gemma 4 E2B（int4 .litertlm 约 2.48GB）权重真在
- * APK assets 里，首次解压到应用目录，LiteRT-LM 离线生成，不下载、不填 Key。 */
+/** 安卓 App 原生：Google Gemma 4 E2B（int4 .litertlm 约 2.48GB）权重不进包，
+ * 首次使用从 HF 下载（进度经 onStatus 回报）校验后 LiteRT-LM 离线生成，不填 Key。 */
 type XuanyaoNativeBridge = {
   isAvailable: () => boolean
   generate: (id: string, prompt: string) => void
@@ -472,7 +472,7 @@ async function* streamNativeBuiltin(
   g.__xuanyaoNativeDone = (rid: string) => { if (rid === id) { done = true; wake?.(); wake = null } }
   g.__xuanyaoNativeError = (rid: string, text: string) => { if (rid === id) { failure = text; done = true; wake?.(); wake = null } }
   g.__xuanyaoNativeStatus = (rid: string, text: string) => { if (rid === id) { onProgress?.(text) } }
-  onProgress?.('玄曜内置 Gemma 4 E2B（包内权重，离线生成）准备中…')
+  onProgress?.('Gemma 4 E2B 准备中（首次需下载约 2.48GB，之后离线聊）…')
   bridge.generate(id, prompt)
   const filter = stripThink()
   let emitted = ''
