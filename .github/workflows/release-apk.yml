@@ -37,9 +37,9 @@ jobs:
       - name: Build APK
         working-directory: android
         run: bash build.sh "$GITHUB_WORKSPACE/xuanyao-fusion.apk"
-      - name: Publish Release v1.5
+      - name: Publish Release v1.6
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.5 >/dev/null 2>&1 || gh release create v1.5 --title "玄曜 1.5 · 内置 Gemma 4 E2B" --notes "权重真内置，装完离线聊，约2.51GB。CI 构建签名与本地版不同，装过旧版需先卸载。未真机验。"
-          gh release upload v1.5 xuanyao-fusion.apk --clobber
+          gh release view v1.6 >/dev/null 2>&1 || gh release create v1.6 --title "玄曜 1.6 · Gemma 4 E2B 首次下载" --notes "权重不进包（包约27MB），首次发送下载约2.48GB校验后离线聊，建议WiFi。CI签名与本地版不同，装过旧版需先卸载。未真机验。"
+          gh release upload v1.6 xuanyao-fusion.apk --clobber
